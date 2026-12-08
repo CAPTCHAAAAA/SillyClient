@@ -2,6 +2,15 @@
 
 这里只保留已经发布版本的用户可见变化。完整说明以各版本 Release 正文为准。写法与 v1.13.0 相同：先写各端一句摘要，再按端列变更。
 
+## 1.15.5 - 2026-12-08
+
+> 全平台稳定性、内存控制与高频问题修复更新至 `1.15.5`（Android versionCode `81`，Windows `1.15.5`，iOS Build `56`）：集中修复 `#21`–`#30` 共 10 项反馈问题，解决重启后插件记录丢失、Node.js 运行内存不足与无法刷新酒馆页面三大高频痛点。
+
+- **iOS（Build `56`）**：新增 `upgradeRuntimeShellInPlace` 支持同版 SillyTavern 实例原地原子升级 `ios-loader.mjs`、`src/jimp.js` 与纯 JS Git 桥接并保留全部用户数据（`#24`）；配置白名单接纳并校验 `maxOldSpaceSizeMb`（不写入 `config.yaml`）；`reloadTavern({ ignoreCache })` 仅清磁盘/内存 HTTP 缓存后 `reloadFromOrigin()`，无打开页面时平滑返回 `{ reloaded: false }`。
+- **Android（versionCode `81`）**：Git 桥接改为按需懒加载并优先 Node 22 主线程 `Module.registerHooks`，超时附带脱敏 `server.log` 末尾行（`#21` / `#22`）；新增 `resolveForRemoval` 允许卸载未登记残卡并保护无关用户目录（`#23`）；内置运行时改用临时文件 + `ZipFile` 解压（`#26`）；双源依赖安装（`npmmirror` → 网络错误回退 `npmjs.org`）并透传真实报错（`#27`）；修复返回酒馆会话竞态、`CookieManager.flush()`、`SO_REUSEADDR` 端口复用与静态网关禁缓存 `data/` `.json`（`#29`）；接入可调运行内存（按设备内存 70% 上限夹逼）、`largeHeap`、`onTrimMemory` 与 OOM 引导。
+- **Windows**：为解压重命名、实例迁移与目录创建新增退避重试与 Defender 受控文件夹访问中文指引（`#28` / `#30`）；接入 `maxOldSpaceSizeMb` 注入 `NODE_OPTIONS`、懒加载 Git 桥接、双源 npm 回退与 OOM 识别；酒馆窗口支持 `F5` / `Ctrl+R` / `Ctrl+Shift+R` 刷新并在退出前优先 `flushStorageData()` 与优雅关闭。
+- **通用前端**：新增 `maxOldSpaceSizeMb` 配置与校验、设置抽屉「刷新 / 强刷」及未开酒馆禁用与非错误态保护；禁止临时漂移端口写回 `instance.port`；修复 iOS 新手引导 `capacitor://` `postMessage` 与 `inert`（`#25`）、卡片「返回酒馆」链路（`#29`）与诊断耗时指纹归一化（`#21` / `#22`）。
+
 ## 1.15.4 - 2026-11-27
 
 > 全平台扩展安装、预制插件下载与交互动效修复更新至 `1.15.4`（Android versionCode `80`，Windows `1.15.4`，iOS Build `55`）：三端落地离线纯 JS Git 桥接兜底并替换失效预制拓展镜像池，修复 iOS 背景图列表空白与缩略图失效，统一全站悬停过渡节拍。
