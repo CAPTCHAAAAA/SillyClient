@@ -1,6 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ONBOARDING_CHANNEL, ONBOARDING_STARTUP_TIMEOUT_MS, type OnboardingSeed } from "../../lib/onboarding-mode";
+import {
+  getOnboardingTargetOrigin,
+  isAllowedOnboardingMessageOrigin,
+  ONBOARDING_CHANNEL,
+  ONBOARDING_STARTUP_TIMEOUT_MS,
+  type OnboardingSeed,
+} from "../../lib/onboarding-mode";
 import { MENU_GLASS_FILTER, menuShellBackground } from "../../lib/menu-surface";
 import { reportGlobalError } from "../../lib/global-error-store";
 import { ActionButton } from "../common/ActionButton";
@@ -11,6 +17,15 @@ interface OnboardingSessionProps extends Omit<OnboardingSeed, "sessionId"> {
   onCancel: () => void;
 }
 
+type HandshakeStage =
+  | "iframe-loading"
+  | "waiting-ready"
+  | "initialize-sent"
+  | "waiting-started"
+  | "iframe-error"
+  | "sandbox-error"
+  | "ready";
+
 function createSessionId() {
   return Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
 }
@@ -18,9 +33,11 @@ function createSessionId() {
 export default function OnboardingSession({ onComplete, onCancel, ...seed }: OnboardingSessionProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const fallbackRef = useRef<HTMLDivElement>(null);
-  const failStartupRef = useRef<(() => void) | null>(null);
+  const failStartupRef = useRef<((stage?: HandshakeStage) => void) | null>(null);
+  const handshakeStageRef = useRef<HandshakeStage>("iframe-loading");
   const [sessionId, setSessionId] = useState(createSessionId);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [failedStage, setFailedStage] = useState<HandshakeStage>("iframe-loading");
   const seedRef = useRef(seed);
   seedRef.current = seed;
   const isLight = seed.bgMode === "custom" && seed.themeStyle === "light";
@@ -53,37 +70,49 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
     const frame = frameRef.current;
     if (!frame) return;
     let phase: "loading" | "ready" | "error" = "loading";
+    handshakeStageRef.current = "iframe-loading";
     let retryTimer: number | undefined;
     let deadline: number | undefined;
     const stopWaiting = () => {
       window.clearInterval(retryTimer);
       window.clearTimeout(deadline);
     };
-    const fail = () => {
+    const fail = (explicitStage?: HandshakeStage) => {
       if (phase === "error") return;
       phase = "error";
+      const stuckAt = explicitStage ?? handshakeStageRef.current;
+      handshakeStageRef.current = stuckAt;
+      setFailedStage(stuckAt);
       stopWaiting();
       setStatus("error");
     };
-    const initialize = () => {
+    const initialize = (fromReady = false) => {
       if (phase !== "loading") return;
+      if (fromReady || handshakeStageRef.current === "waiting-ready") {
+        handshakeStageRef.current = fromReady ? "waiting-started" : "initialize-sent";
+      }
       frame.contentWindow?.postMessage({
         channel: ONBOARDING_CHANNEL,
         type: "initialize",
         seed: { ...seedRef.current, sessionId },
-      }, window.location.origin === "null" ? "*" : window.location.origin);
+      }, getOnboardingTargetOrigin());
     };
     const handleMessage = (event: MessageEvent) => {
-      if (phase === "error" || event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+      if (
+        phase === "error"
+        || event.source !== frame.contentWindow
+        || !isAllowedOnboardingMessageOrigin(event.origin)
+      ) return;
       if (event.data?.channel !== ONBOARDING_CHANNEL || event.data.sessionId !== sessionId) return;
       if (event.data.type === "ready") {
-        initialize();
+        initialize(true);
       } else if (event.data.type === "started" && phase === "loading") {
         phase = "ready";
+        handshakeStageRef.current = "ready";
         stopWaiting();
         setStatus("ready");
       } else if (event.data.type === "error") {
-        fail();
+        fail("sandbox-error");
       } else if (event.data.type === "finish" && phase === "ready") {
         onComplete();
       }
@@ -91,8 +120,8 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
 
     failStartupRef.current = fail;
     window.addEventListener("message", handleMessage);
-    retryTimer = window.setInterval(initialize, 300);
-    deadline = window.setTimeout(fail, ONBOARDING_STARTUP_TIMEOUT_MS);
+    retryTimer = window.setInterval(() => initialize(false), 300);
+    deadline = window.setTimeout(() => fail(), ONBOARDING_STARTUP_TIMEOUT_MS);
     const url = new URL(window.location.href);
     url.search = "";
     url.searchParams.set("onboardingSandbox", "1");
@@ -115,19 +144,21 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
   }, [status]);
 
   const retry = () => {
+    handshakeStageRef.current = "iframe-loading";
+    setFailedStage("iframe-loading");
     setStatus("loading");
     setSessionId(createSessionId());
   };
 
   useEffect(() => {
     if (status !== "error") return;
-    reportGlobalError(new Error("引导加载超时或未能就绪"), {
+    reportGlobalError(new Error(`引导加载超时或未能就绪（卡住阶段: ${failedStage}）`), {
       area: "onboarding",
-      stage: "startup",
+      stage: `startup:${failedStage}`,
       platform: seedRef.current.platform,
       userMessage: "引导暂时没有打开，请稍后重试或提交反馈协助排查",
     });
-  }, [status]);
+  }, [failedStage, status]);
 
   return createPortal(
     <>
@@ -137,8 +168,12 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
         title="交互演练"
         sandbox="allow-scripts allow-same-origin"
         data-onboarding-session
-        onError={() => failStartupRef.current?.()}
-        inert={status !== "ready"}
+        onLoad={() => {
+          if (handshakeStageRef.current === "iframe-loading") {
+            handshakeStageRef.current = "waiting-ready";
+          }
+        }}
+        onError={() => failStartupRef.current?.("iframe-error")}
         aria-hidden={status !== "ready"}
         tabIndex={status === "ready" ? 0 : -1}
         style={{
@@ -176,9 +211,9 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
               <>
                 <ActionButton
                   onClick={() =>
-                    reportGlobalError(new Error("引导加载超时或未能就绪"), {
+                    reportGlobalError(new Error(`引导加载超时或未能就绪（卡住阶段: ${failedStage}）`), {
                       area: "onboarding",
-                      stage: "startup",
+                      stage: `startup:${failedStage}`,
                       platform: seedRef.current.platform,
                       userMessage: "引导暂时没有打开，请稍后重试或提交反馈协助排查",
                       force: true,

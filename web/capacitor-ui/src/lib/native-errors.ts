@@ -145,11 +145,39 @@ export function isUserCancellationError(error: unknown, isIOS = false): boolean 
   return normalized.includes("cancel") || message.includes("取消") || normalized.includes("aborted");
 }
 
+const OOM_ERROR_RE =
+  /JavaScript heap out of memory|Allocation failed|FATAL ERROR:.*heap limit/i;
+const WINDOWS_EPERM_RE = /\bEPERM\b/i;
+const CORRUPT_ARCHIVE_RE =
+  /ZipException|unexpected EOF|invalid zip|corrupt(?:ed)?\s+(?:archive|zip|package|apk|file)|end of central directory|not a zip archive|安装包损坏|压缩包损坏/i;
+
 /**
- * 保留原始报错信息，不做预设文案映射或隐藏原生错误码/域细节。
+ * 保留原始报错信息，不做隐藏原生错误码/域细节的覆盖；
+ * 仅对明确高发根因（OOM / Windows EPERM / 安装包损坏）前置中文排查建议并完整保留原文。
  */
 export function humanizeNativeError(error: unknown): string {
-  return extractErrorMessage(error) || "Unknown error";
+  const raw = extractErrorMessage(error) || "Unknown error";
+  if (OOM_ERROR_RE.test(raw) && !raw.startsWith("运行内存不足")) {
+    return `运行内存不足（OOM），可在实例管理「启动参数」调大运行内存上限后重试（${raw}）`;
+  }
+  if (WINDOWS_EPERM_RE.test(raw) && !raw.startsWith("文件或目录被占用或权限不足")) {
+    return `文件或目录被占用或权限不足（EPERM），请关闭占用程序、检查杀毒软件拦截或重新选择目录（${raw}）`;
+  }
+  if (CORRUPT_ARCHIVE_RE.test(raw) && !raw.startsWith("安装包或源码压缩包已损坏")) {
+    return `安装包或源码压缩包已损坏，请清理下载缓存并重新下载后重试（${raw}）`;
+  }
+  return raw;
+}
+
+/**
+ * 归一化仅用于诊断指纹聚合的动态耗时片段（如 60s / 180s / 1200ms / 90秒），
+ * 避免同类超时因等待时长不同分裂为多个 Issue；展示用 summary 仍保留原始数值。
+ */
+export function normalizeDiagnosticFingerprintText(text: string): string {
+  if (!text) return "";
+  return text
+    .replace(/\b\d+(?:\.\d+)?\s*(?:ms|s)\b/gi, "<duration>")
+    .replace(/\d+(?:\.\d+)?\s*秒/g, "<duration>");
 }
 
 function escapeRegExp(value: string): string {
@@ -297,8 +325,9 @@ export function createDiagnosticContext(
       : undefined;
   const platform = (options.platform || detectDefaultPlatform()).trim() || "unknown";
   const appVersion = (options.appVersion || APP_VERSION).trim() || APP_VERSION;
+  const fingerprintSummary = normalizeDiagnosticFingerprintText(summary);
   const fingerprint = `SC-${fnv1aHex(
-    `${options.area}|${stage ?? ""}|${errorCode ?? ""}|${summary}`
+    `${options.area}|${stage ?? ""}|${errorCode ?? ""}|${fingerprintSummary}`
   )}`;
 
   return {

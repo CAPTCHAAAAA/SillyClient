@@ -6,8 +6,21 @@ export type StoredInstance = Omit<TavernInstance, "icon">;
 
 const MAX_INSTANCES = 2000;
 const MAX_HEARTBEAT = 2_147_483_647;
+export const MIN_OLD_SPACE_SIZE_MB = 512;
+export const MAX_OLD_SPACE_SIZE_MB = 16384;
 const STATUSES = new Set(["running", "stopped", "error", "online", "offline"]);
 const PREINSTALL_IDS = new Set(["tavern-helper", "littlewhitebox", "prompt-template", "dice"]);
+
+export function normalizeMaxOldSpaceSizeMb(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value)) {
+    return 0;
+  }
+  if (value === 0) return 0;
+  if (value >= MIN_OLD_SPACE_SIZE_MB && value <= MAX_OLD_SPACE_SIZE_MB) {
+    return value;
+  }
+  return 0;
+}
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -56,6 +69,7 @@ function config(value: unknown): InstanceConfig | undefined {
       ? Math.floor(input.heartbeat)
       : 0,
     keepAlive: boolean("keepAlive", false),
+    maxOldSpaceSizeMb: normalizeMaxOldSpaceSizeMb(input.maxOldSpaceSizeMb),
   };
 }
 

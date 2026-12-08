@@ -246,3 +246,53 @@ test("global-error-store filters cancellations/benign errors, supports force, an
   assert.notEqual(reopenedSameImmediately.id, reopenedAfterDismiss.id);
   globalErrorStore.dismissGlobalError(reopenedSameImmediately.id);
 });
+
+test("humanizeNativeError maps OOM, Windows EPERM, and corrupt archive hints while preserving raw details", () => {
+  const oom = nativeErrors.humanizeNativeError(
+    new Error("FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory")
+  );
+  assert.match(oom, /运行内存不足/);
+  assert.match(oom, /运行内存上限/);
+  assert.equal(oom.includes("JavaScript heap out of memory"), true);
+
+  const alloc = nativeErrors.humanizeNativeError(new Error("Allocation failed - process out of memory"));
+  assert.match(alloc, /运行内存不足/);
+  assert.equal(alloc.includes("Allocation failed - process out of memory"), true);
+
+  const eperm = nativeErrors.humanizeNativeError(
+    new Error("EPERM: operation not permitted, rename 'C:\\Users\\Alice\\st' -> 'C:\\Users\\Alice\\st2'")
+  );
+  assert.match(eperm, /文件或目录被占用或权限不足/);
+  assert.equal(eperm.includes("EPERM: operation not permitted"), true);
+
+  const corrupt = nativeErrors.humanizeNativeError(
+    new Error("ZipException: End of central directory signature not found (corrupt archive)")
+  );
+  assert.match(corrupt, /安装包或源码压缩包已损坏/);
+  assert.equal(corrupt.includes("End of central directory signature not found"), true);
+});
+
+test("createDiagnosticContext normalizes duration tokens in fingerprint without mutating summary", () => {
+  const ctxA = nativeErrors.createDiagnosticContext(
+    new Error("酒馆启动超过 42s 未就绪 (wait 1200ms)"),
+    { area: "launch", platform: "android" }
+  );
+  const ctxB = nativeErrors.createDiagnosticContext(
+    new Error("酒馆启动超过 185s 未就绪 (wait 4500ms)"),
+    { area: "launch", platform: "android" }
+  );
+  const ctxZhA = nativeErrors.createDiagnosticContext(
+    new Error("酒馆启动超过 30 秒未响应"),
+    { area: "launch", platform: "android" }
+  );
+  const ctxZhB = nativeErrors.createDiagnosticContext(
+    new Error("酒馆启动超过 90 秒未响应"),
+    { area: "launch", platform: "android" }
+  );
+
+  assert.equal(ctxA.fingerprint, ctxB.fingerprint);
+  assert.equal(ctxA.summary.includes("42s"), true);
+  assert.equal(ctxB.summary.includes("185s"), true);
+  assert.equal(ctxZhA.fingerprint, ctxZhB.fingerprint);
+  assert.equal(ctxZhA.summary.includes("30 秒"), true);
+});

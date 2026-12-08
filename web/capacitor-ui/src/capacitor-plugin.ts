@@ -19,6 +19,8 @@ export interface InstanceConfig {
   dnsIpv6: boolean
   heartbeat: number
   keepAlive: boolean
+  /** Node.js V8 堆内存上限（MB）；0 或缺省表示自动默认，自定义范围 512–16384。 */
+  maxOldSpaceSizeMb?: number
 }
 
 export const DEFAULT_CONFIG: InstanceConfig = {
@@ -28,6 +30,7 @@ export const DEFAULT_CONFIG: InstanceConfig = {
   dnsIpv6: false,
   heartbeat: 0,
   keepAlive: false,
+  maxOldSpaceSizeMb: 0,
 }
 
 /** GitHub release 条目(来自 SillyTavern/SillyTavern releases)。 */
@@ -316,8 +319,8 @@ export interface TarvenEnvPlugin {
   /** 在当前平台的原生控制台中执行命令。 */
   sendCommand(options: { text: string; instanceId?: string }): Promise<void>
 
-  /** 刷新酒馆 WebView。 */
-  reloadTavern(): Promise<void>
+  /** 刷新酒馆 WebView（可选传入 ignoreCache 强刷清缓存）。 */
+  reloadTavern(options?: { ignoreCache?: boolean }): Promise<void>
 
   /** 清空宿主 WebView 缓存/Cookie/历史。 */
   clearWebViewData(): Promise<void>
@@ -325,7 +328,7 @@ export interface TarvenEnvPlugin {
   /** 获取安全 insets(挖孔/状态栏避让)。 */
   getSafeInsets(): Promise<{ top: number; bottom: number; left: number; right: number }>
 
-  /** 启用/禁用酒馆 WebView 下拉刷新。 */
+  /** 启用/禁用酒馆 WebView 下拉刷新（Android / iOS 生效，Windows 为空实现）。 */
   setPullToRefresh(options: { enabled: boolean }): Promise<void>
 
   /** 获取和设置酒馆沉浸式页面渲染设置（取色开关、全时/单次取色模式、点击光效、性能优化预设）。 */

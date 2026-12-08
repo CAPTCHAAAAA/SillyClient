@@ -233,7 +233,9 @@ function ManageSettingValue({
 function manageNumberFieldClass(isLight: boolean) {
   return cn(
     "manage-flat manage-number-field h-10 w-[112px] rounded-xl border-0 text-center outline-none",
-    isLight ? "text-[#1a1625]" : "text-white"
+    isLight
+      ? "text-[#1a1625] placeholder:text-[#1a1625]/30"
+      : "text-white placeholder:text-white/35"
   );
 }
 
@@ -1460,10 +1462,14 @@ export const ManageInstanceModal: React.FC<ManageInstanceModalProps> = ({
                           inputMode="numeric"
                           pattern="[0-9]*"
                           aria-label="心跳写入间隔"
-                          value={draftConfig.heartbeat}
+                          placeholder="0"
+                          value={draftConfig.heartbeat ? String(draftConfig.heartbeat) : ""}
                           onChange={(e) => {
-                            const heartbeat = parseInt(e.target.value) || 0;
-                            setDraftConfig((prev) => ({ ...prev, heartbeat }));
+                            const digits = e.target.value.replace(/[^0-9]/g, "");
+                            setDraftConfig((prev) => ({
+                              ...prev,
+                              heartbeat: digits ? parseInt(digits, 10) : 0,
+                            }));
                           }}
                           className={manageNumberFieldClass(isLight)}
                           style={{ fontSize: 16 }}
@@ -1483,6 +1489,37 @@ export const ManageInstanceModal: React.FC<ManageInstanceModalProps> = ({
                           isLight={isLight}
                           isPortrait={isPortrait}
                         />
+                      </ManageItem>
+                      <ManageItem
+                        label="运行内存上限"
+                        desc={
+                          isIOS
+                            ? "iOS 受系统内存策略限制，由系统自动管理"
+                            : "单位 MB，填 0 或留空自动默认，自定义范围 512–16384"
+                        }
+                        isLight={isLight} isPortrait={isPortrait}
+                      >
+                        {isIOS ? (
+                          <ManageSettingValue isLight={isLight}>自动（系统管理）</ManageSettingValue>
+                        ) : (
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            aria-label="运行内存上限"
+                            placeholder="0"
+                            value={draftConfig.maxOldSpaceSizeMb ? String(draftConfig.maxOldSpaceSizeMb) : ""}
+                            onChange={(e) => {
+                              const digits = e.target.value.replace(/[^0-9]/g, "");
+                              setDraftConfig((prev) => ({
+                                ...prev,
+                                maxOldSpaceSizeMb: digits ? parseInt(digits, 10) : 0,
+                              }));
+                            }}
+                            className={manageNumberFieldClass(isLight)}
+                            style={{ fontSize: 16 }}
+                          />
+                        )}
                       </ManageItem>
                     </>
                   ) : (

@@ -1,7 +1,13 @@
 import { Capacitor } from "@capacitor/core";
 import type { TarvenEnvPlugin, TarvenEvent } from "../../capacitor-plugin";
 import { normalizeRenderEngineSettings } from "../../lib/render-settings";
-import { ONBOARDING_CHANNEL, onboardingSessionId, postOnboardingMessage, type OnboardingSeed } from "../../lib/onboarding-mode";
+import {
+  isAllowedOnboardingMessageOrigin,
+  ONBOARDING_CHANNEL,
+  onboardingSessionId,
+  postOnboardingMessage,
+  type OnboardingSeed,
+} from "../../lib/onboarding-mode";
 
 type EventName = Parameters<TarvenEnvPlugin["addListener"]>[0];
 type ProvisionOptions = Parameters<TarvenEnvPlugin["provisionAndStart"]>[0];
@@ -93,7 +99,7 @@ const methods = {
   async exitImmersive() {},
   async returnToTavern() {},
   async openExternalUrl() {},
-  async reloadTavern() {},
+  async reloadTavern(_options?: { ignoreCache?: boolean }) {},
   async clearWebViewData() {},
   async setPullToRefresh() {},
   async getSafeInsets() {
@@ -143,7 +149,7 @@ export async function installOnboardingSandbox() {
   seed = await new Promise<OnboardingSeed>((resolve) => {
     let initialized = false;
     const initialize = (event: MessageEvent) => {
-      if (event.source !== window.parent || event.origin !== window.location.origin) return;
+      if (event.source !== window.parent || !isAllowedOnboardingMessageOrigin(event.origin)) return;
       if (event.data?.channel !== ONBOARDING_CHANNEL || event.data.type !== "initialize") return;
       const next = event.data.seed as OnboardingSeed | undefined;
       if (!next || next.sessionId !== onboardingSessionId

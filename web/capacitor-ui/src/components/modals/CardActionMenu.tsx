@@ -15,6 +15,7 @@ export interface CardActionMenuProps {
   onClose: () => void;
   isLight: boolean;
   menuPos: { top: number; left: number };
+  onReturnToTavern: (instance: TavernInstance) => void | Promise<void>;
   onManage: (instance: TavernInstance) => void;
   onRename: (instance: TavernInstance) => void;
   onPickCover: (instance: TavernInstance) => void;
@@ -32,6 +33,7 @@ export const CardActionMenu: React.FC<CardActionMenuProps> = ({
   onClose,
   isLight,
   menuPos,
+  onReturnToTavern,
   onManage,
   onRename,
   onPickCover,
@@ -68,21 +70,10 @@ export const CardActionMenu: React.FC<CardActionMenuProps> = ({
         {instance.status === "running" && instance.type === "local" && (
           <>
             <button
-              onClick={async (e) => {
+              onClick={(e) => {
                 e.stopPropagation();
                 onClose();
-                try {
-                  await TarvenEnv.returnToTavern();
-                } catch (err) {
-                  console.error("[returnToTavern]", err);
-                  const friendly = humanizeNativeError(err);
-                  reportGlobalError(err, {
-                    area: "launch",
-                    stage: "return-to-tavern",
-                    userMessage: friendly,
-                    extraSecrets: [instance.subtitle, instance.name, instance.installPath],
-                  });
-                }
+                void onReturnToTavern(instance);
               }}
               className={cn(
                 "motion-menu-item w-full px-3 py-2.5 text-left text-sm transition-colors",

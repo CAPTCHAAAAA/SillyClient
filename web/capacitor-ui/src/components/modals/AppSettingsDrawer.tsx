@@ -147,13 +147,50 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
   >("general");
   const [settingsActionError, setSettingsActionError] = useState<string | null>(null);
   const [settingsActionDiagnostic, setSettingsActionDiagnostic] = useState<DiagnosticContext | null>(null);
+  const [reloadTavernState, setReloadTavernState] = useState<
+    "idle" | "reloading" | "reloaded" | "hard-reloaded"
+  >("idle");
 
   useEffect(() => {
     if (!isOpen) {
       setSettingsActionError(null);
       setSettingsActionDiagnostic(null);
+      setReloadTavernState("idle");
     }
   }, [isOpen]);
+
+  const handleReloadTavern = (ignoreCache: boolean) => {
+    if (reloadTavernState === "reloading") return;
+    setSettingsActionError(null);
+    setSettingsActionDiagnostic(null);
+    setReloadTavernState("reloading");
+    const request = ignoreCache
+      ? TarvenEnv.reloadTavern({ ignoreCache: true })
+      : TarvenEnv.reloadTavern();
+    request
+      .then(() => {
+        setReloadTavernState(ignoreCache ? "hard-reloaded" : "reloaded");
+      })
+      .catch((error) => {
+        setReloadTavernState("idle");
+        if (isWebUnimplementedError(error)) return;
+        const friendly = humanizeNativeError(error);
+        const stage = ignoreCache ? "hard-reload-tavern" : "reload-tavern";
+        const context = createDiagnosticContext(error, {
+          area: "settings",
+          stage,
+          userMessage: friendly,
+        });
+        setSettingsActionError(friendly);
+        setSettingsActionDiagnostic(context);
+        reportGlobalError(error, {
+          area: "settings",
+          stage,
+          userMessage: friendly,
+          diagnostic: context,
+        });
+      });
+  };
 
   const generalRef = useRef<HTMLDivElement>(null);
   const maintenanceRef = useRef<HTMLDivElement>(null);
@@ -185,7 +222,9 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
   }, [
     appSettingsTab,
     isOpen,
+    isWindows,
     pullToRefresh,
+    reloadTavernState,
     renderSettings,
     canSetPerformancePreset,
     renderSettingsPending,
@@ -293,38 +332,67 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
             inert={appSettingsTab !== "general"}
           >
             <div className="app-settings-list space-y-1">
+              {!isWindows && (
+                <AppSettingsRow
+                  label="下拉刷新"
+                  desc="在酒馆界面顶部下拉即可刷新"
+                >
+                  <ToggleSwitch
+                    on={pullToRefresh}
+                    onChange={(v) => {
+                      const previous = pullToRefresh;
+                      setSettingsActionError(null);
+                      setSettingsActionDiagnostic(null);
+                      setPullToRefresh(v);
+                      TarvenEnv.setPullToRefresh({ enabled: v }).catch((error) => {
+                        if (isWebUnimplementedError(error)) return;
+                        setPullToRefresh(previous);
+                        const friendly = humanizeNativeError(error);
+                        const context = createDiagnosticContext(error, {
+                          area: "settings",
+                          stage: "pull-to-refresh",
+                          userMessage: friendly,
+                        });
+                        setSettingsActionError(friendly);
+                        setSettingsActionDiagnostic(context);
+                        reportGlobalError(error, {
+                          area: "settings",
+                          stage: "pull-to-refresh",
+                          userMessage: friendly,
+                          diagnostic: context,
+                        });
+                      });
+                    }}
+                    isLight={isLight}
+                  />
+                </AppSettingsRow>
+              )}
               <AppSettingsRow
-                label="下拉刷新"
-                desc="在酒馆界面顶部下拉即可刷新"
+                label="刷新酒馆页面"
+                desc={
+                  reloadTavernState === "reloading"
+                    ? "正在刷新当前酒馆页面"
+                    : reloadTavernState === "hard-reloaded"
+                    ? "已请求强制清缓存刷新酒馆页面"
+                    : reloadTavernState === "reloaded"
+                    ? "已请求刷新当前酒馆页面"
+                    : "重新加载当前酒馆页面，异常时可强制清缓存刷新"
+                }
               >
-                <ToggleSwitch
-                  on={pullToRefresh}
-                  onChange={(v) => {
-                    const previous = pullToRefresh;
-                    setSettingsActionError(null);
-                    setSettingsActionDiagnostic(null);
-                    setPullToRefresh(v);
-                    TarvenEnv.setPullToRefresh({ enabled: v }).catch((error) => {
-                      if (isWebUnimplementedError(error)) return;
-                      setPullToRefresh(previous);
-                      const friendly = humanizeNativeError(error);
-                      const context = createDiagnosticContext(error, {
-                        area: "settings",
-                        stage: "pull-to-refresh",
-                        userMessage: friendly,
-                      });
-                      setSettingsActionError(friendly);
-                      setSettingsActionDiagnostic(context);
-                      reportGlobalError(error, {
-                        area: "settings",
-                        stage: "pull-to-refresh",
-                        userMessage: friendly,
-                        diagnostic: context,
-                      });
-                    });
-                  }}
-                  isLight={isLight}
-                />
+                <div className="app-settings-actions">
+                  <ActionButton
+                    disabled={reloadTavernState === "reloading"}
+                    onClick={() => handleReloadTavern(false)}
+                  >
+                    刷新
+                  </ActionButton>
+                  <ActionButton
+                    disabled={reloadTavernState === "reloading"}
+                    onClick={() => handleReloadTavern(true)}
+                  >
+                    强刷
+                  </ActionButton>
+                </div>
               </AppSettingsRow>
               {renderSettings && onRenderSettingsChange && (
                 <>

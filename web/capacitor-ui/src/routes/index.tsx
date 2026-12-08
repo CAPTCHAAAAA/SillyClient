@@ -23,7 +23,14 @@ import {
   resolveProvisionFailure,
 } from "@/lib/provision-timeout";
 import { selectTavernRelease } from "@/lib/tavern-release";
-import { normalizeStoredInstances, serializeInstanceRecords, type StoredInstance } from "@/lib/instance-persistence";
+import {
+  MAX_OLD_SPACE_SIZE_MB,
+  MIN_OLD_SPACE_SIZE_MB,
+  normalizeMaxOldSpaceSizeMb,
+  normalizeStoredInstances,
+  serializeInstanceRecords,
+  type StoredInstance,
+} from "@/lib/instance-persistence";
 import { GLOBAL_LOG_KEY, instanceLogs, type LogLine } from "@/lib/log-store";
 import { OperationCoordinator, OperationCancelledError, type OperationContext } from "@/lib/operation-coordinator";
 import { APP_VERSION } from "@/constants/app-version";
@@ -359,8 +366,10 @@ function SillyClientLauncher() {
     try {
       localStorage.setItem("sc_pull_to_refresh", enabled ? "true" : "false");
     } catch {}
-    TarvenEnv.setPullToRefresh({ enabled }).catch(() => {});
-  }, []);
+    if (!isWindows) {
+      TarvenEnv.setPullToRefresh({ enabled }).catch(() => {});
+    }
+  }, [isWindows]);
   const [createCardPinned, setCreateCardPinnedState] = useState<boolean>(() => {
     try {
       return localStorage.getItem("sillyclient.createCardPinned") !== "false";
@@ -600,13 +609,15 @@ function SillyClientLauncher() {
     || Boolean(renamingId || isRenameClosing);
 
   useEffect(() => {
-    TarvenEnv.setPullToRefresh({
-      enabled: pullToRefresh && !isPullGestureBlocked,
-    }).catch(() => {});
+    if (!isWindows) {
+      TarvenEnv.setPullToRefresh({
+        enabled: pullToRefresh && !isPullGestureBlocked,
+      }).catch(() => {});
+    }
     if (!isPullGestureBlocked) return;
     isPulling.current = false;
     setPullDistance(current => current === 0 ? current : 0);
-  }, [pullToRefresh, isPullGestureBlocked]);
+  }, [isWindows, pullToRefresh, isPullGestureBlocked]);
 
   const isLight = bgMode === "custom" && themeStyle === "light";
   const isDynamic = bgMode === "dynamic";
@@ -1271,7 +1282,11 @@ function SillyClientLauncher() {
     const port = instance.port ?? 8000;
     const instanceId = instance.installDir || instance.id;
     const version = instance.version || "stable";
-    const config = instance.config ?? DEFAULT_CONFIG;
+    const config: InstanceConfig = {
+      ...DEFAULT_CONFIG,
+      ...(instance.config ?? {}),
+      maxOldSpaceSizeMb: isIOS ? 0 : normalizeMaxOldSpaceSizeMb(instance.config?.maxOldSpaceSizeMb),
+    };
     const zipballUrl = createIntent ? instance.zipballUrl : undefined;
     const localZipPath = createIntent ? instance.localZipPath : undefined;
     const installPath = instance.installPath;
@@ -1400,7 +1415,7 @@ function SillyClientLauncher() {
         }));
       }
       return { url: resolvedUrl, port: resolvedPort };
-  }, [isWeb, setLaunchLogs]);
+  }, [isIOS, isWeb, setLaunchLogs]);
 
   const openRemoteInstance = useCallback(async (instance: TavernInstance, operation: OperationContext) => {
     const url = instance.url || "http://127.0.0.1:8000";
@@ -1453,7 +1468,6 @@ function SillyClientLauncher() {
         if (isWeb) {
           setInstances(prev => prev.map(t => t.id === instance.id ? { ...t,
             status: "running",
-            port: result.port,
           } : t));
         } else {
           const info = await operation.wait(TarvenEnv.getInstanceInfo({
@@ -1463,7 +1477,6 @@ function SillyClientLauncher() {
           }));
           setInstances(prev => prev.map(t => t.id === instance.id ? { ...t,
             status: "running",
-            port: result.port,
             version: info.version && info.version !== "unknown" ? normalizeStoredVersion(info.version) : t.version,
             installPath: info.path || t.installPath,
             installPathMode: info.path ? "exact" : t.installPathMode,
@@ -1622,13 +1635,12 @@ function SillyClientLauncher() {
     // 安装源（zipballUrl/localZipPath）与预装项是一次性创建参数，绝不持久化到卡片。
     // 后端以 createIntent 区分创建与启动意图，卡片残留安装源会导致数据丢失时被静默重装顶替。
     const { zipballUrl: _zipballUrl, localZipPath: _localZipPath, preinstall: _preinstall, companionPreset: _companionPreset, ...persistedInstance } = instance;
-    setLastLaunchParams({ ...persistedInstance, installPath: info.path, installPathMode: "exact", port: result.port });
+    setLastLaunchParams({ ...persistedInstance, installPath: info.path, installPathMode: "exact" });
     setInstances(prev => prev.some(t => t.id === instance.id)
       ? prev
       : [...prev, {
           ...persistedInstance,
           status: "running",
-          port: result.port,
           version: info.version && info.version !== "unknown" ? normalizeStoredVersion(info.version) : instance.version,
           installPath: info.path || instance.installPath,
           installPathMode: "exact",
@@ -1973,8 +1985,8 @@ function SillyClientLauncher() {
         setInstances(prev => prev.map(t => t.id === lastLaunchParams.id ? { ...t, status: "online" } : t));
         operation.schedule(() => { setShowLaunchPanel(false); setLaunchProgress(null); }, 500);
       } else {
-        const result = await doLaunch(lastLaunchParams, operation, true, lastLaunchCreateIntentRef.current);
-        setInstances(prev => prev.map(t => t.id === lastLaunchParams.id ? { ...t, status: "running", port: result.port } : t));
+        await doLaunch(lastLaunchParams, operation, true, lastLaunchCreateIntentRef.current);
+        setInstances(prev => prev.map(t => t.id === lastLaunchParams.id ? { ...t, status: "running" } : t));
         operation.schedule(() => { setShowLaunchPanel(false); setLaunchProgress(null); }, 800);
       }
     } catch (err: any) {
@@ -2515,7 +2527,26 @@ function SillyClientLauncher() {
             }
           : instance));
       } else {
-        updateManagedConfig(draftConfig);
+        const rawMemoryMb = draftConfig.maxOldSpaceSizeMb ?? 0;
+        if (
+          !isIOS
+          && rawMemoryMb !== 0
+          && (
+            !Number.isInteger(rawMemoryMb)
+            || rawMemoryMb < MIN_OLD_SPACE_SIZE_MB
+            || rawMemoryMb > MAX_OLD_SPACE_SIZE_MB
+          )
+        ) {
+          throw new ClientValidationError(
+            `运行内存上限需为 0（自动）或 ${MIN_OLD_SPACE_SIZE_MB}–${MAX_OLD_SPACE_SIZE_MB} 之间的整数（单位 MB）`
+          );
+        }
+        const normalizedConfig: InstanceConfig = {
+          ...DEFAULT_CONFIG,
+          ...draftConfig,
+          maxOldSpaceSizeMb: isIOS ? 0 : normalizeMaxOldSpaceSizeMb(rawMemoryMb),
+        };
+        updateManagedConfig(normalizedConfig);
         setInstances(prev => prev.map(instance => instance.id === showManagePanel.id
           ? { ...instance, port: draftPort }
           : instance));
@@ -2569,6 +2600,7 @@ function SillyClientLauncher() {
     draftRemoteAuthEnabled,
     draftRemoteAuthPassword,
     draftRemoteAuthUsername,
+    isIOS,
     isSavingManagePanel,
     platformTag,
     showManagePanel,
@@ -2665,7 +2697,7 @@ function SillyClientLauncher() {
   // 管理面板打开时初始化本地配置或远程认证状态。
   useEffect(() => {
     if (showManagePanel) {
-      setDraftConfig(showManagePanel.config ?? DEFAULT_CONFIG);
+      setDraftConfig({ ...DEFAULT_CONFIG, ...(showManagePanel.config ?? {}) });
       setDraftPort(showManagePanel.port ?? 8000);
       setManageSaveError(null);
       setManageSaveDiagnostic(null);
@@ -3166,6 +3198,7 @@ function SillyClientLauncher() {
             onClose={closeCardMenu}
             isLight={isLight}
             menuPos={menuPos}
+            onReturnToTavern={handleReturnToTavern}
             onManage={(inst) => {
               closeCardMenu();
               openManagePanel(inst);

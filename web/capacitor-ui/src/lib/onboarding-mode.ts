@@ -17,11 +17,40 @@ export interface OnboardingSeed {
   safeInsetTop: number;
 }
 
+export function isStandardHttpOrigin(origin: string | null | undefined): boolean {
+  return typeof origin === "string" && /^https?:\/\//i.test(origin);
+}
+
+export function getOnboardingTargetOrigin(
+  loc: Pick<Location, "origin" | "protocol"> | undefined = typeof window !== "undefined" ? window.location : undefined,
+): string {
+  if (!loc) return "*";
+  const origin = loc.origin;
+  if (!origin || origin === "null" || !isStandardHttpOrigin(origin)) {
+    return "*";
+  }
+  return origin;
+}
+
+export function isAllowedOnboardingMessageOrigin(
+  eventOrigin: string,
+  loc: Pick<Location, "origin" | "protocol"> | undefined = typeof window !== "undefined" ? window.location : undefined,
+): boolean {
+  if (!loc) return false;
+  const currentOrigin = loc.origin;
+  if (!currentOrigin || currentOrigin === "null" || !isStandardHttpOrigin(currentOrigin)) {
+    // capacitor:// / app:// / file:// 等自定义 scheme 依赖 event.source + channel + sessionId 校验，
+    // 但仍拒绝外部 http(s) 源消息。
+    return !eventOrigin || eventOrigin === "null" || eventOrigin === currentOrigin || !isStandardHttpOrigin(eventOrigin);
+  }
+  return eventOrigin === currentOrigin;
+}
+
 export function postOnboardingMessage(type: "ready" | "started" | "error" | "finish") {
   if (typeof window === "undefined" || !isOnboardingSandbox || !onboardingSessionId) return;
   window.parent.postMessage({
     channel: ONBOARDING_CHANNEL,
     type,
     sessionId: onboardingSessionId,
-  }, window.location.origin);
+  }, getOnboardingTargetOrigin());
 }
