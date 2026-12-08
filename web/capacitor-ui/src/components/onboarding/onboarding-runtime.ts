@@ -99,7 +99,9 @@ const methods = {
   async exitImmersive() {},
   async returnToTavern() {},
   async openExternalUrl() {},
-  async reloadTavern(_options?: { ignoreCache?: boolean }) {},
+  async reloadTavern(_options?: { ignoreCache?: boolean }) {
+    return { success: true, reloaded: true };
+  },
   async clearWebViewData() {},
   async setPullToRefresh() {},
   async getSafeInsets() {

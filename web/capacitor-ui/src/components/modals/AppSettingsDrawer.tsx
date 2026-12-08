@@ -13,12 +13,15 @@ import { reportGlobalError } from "../../lib/global-error-store";
 import { isNativeUnimplementedError } from "../../lib/diagnostic-report";
 import {
   createDiagnosticContext,
+  extractErrorMessage,
   humanizeNativeError,
   type DiagnosticContext,
 } from "../../lib/native-errors";
 import type { TavernInstance } from "../../types";
 import { openExternalUrl } from "../../lib/external-links";
 
+
+const NO_TAVERN_OPEN_ERROR_RE = /当前没有已打开的酒馆|No Tavern page is loaded|酒馆未运行/i;
 
 function isWebUnimplementedError(error: unknown): boolean {
   return !Capacitor.isNativePlatform() && isNativeUnimplementedError(error);
@@ -33,6 +36,7 @@ export interface AppSettingsDrawerProps {
   isWindows: boolean;
   pullToRefresh: boolean;
   setPullToRefresh: (v: boolean) => void;
+  canReloadTavern?: boolean;
   renderSettings?: RenderEngineSettings | null;
   canSetPerformancePreset?: boolean;
   renderSettingsPending?: boolean;
@@ -122,6 +126,7 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
   isWindows,
   pullToRefresh,
   setPullToRefresh,
+  canReloadTavern = false,
   renderSettings,
   canSetPerformancePreset = false,
   renderSettingsPending = false,
@@ -148,7 +153,7 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
   const [settingsActionError, setSettingsActionError] = useState<string | null>(null);
   const [settingsActionDiagnostic, setSettingsActionDiagnostic] = useState<DiagnosticContext | null>(null);
   const [reloadTavernState, setReloadTavernState] = useState<
-    "idle" | "reloading" | "reloaded" | "hard-reloaded"
+    "idle" | "reloading" | "reloaded" | "hard-reloaded" | "unavailable"
   >("idle");
 
   useEffect(() => {
@@ -159,8 +164,12 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    setReloadTavernState("idle");
+  }, [canReloadTavern]);
+
   const handleReloadTavern = (ignoreCache: boolean) => {
-    if (reloadTavernState === "reloading") return;
+    if (!canReloadTavern || reloadTavernState === "reloading") return;
     setSettingsActionError(null);
     setSettingsActionDiagnostic(null);
     setReloadTavernState("reloading");
@@ -168,12 +177,24 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
       ? TarvenEnv.reloadTavern({ ignoreCache: true })
       : TarvenEnv.reloadTavern();
     request
-      .then(() => {
+      .then((result) => {
+        if (result && result.reloaded === false) {
+          setReloadTavernState("unavailable");
+          return;
+        }
         setReloadTavernState(ignoreCache ? "hard-reloaded" : "reloaded");
       })
       .catch((error) => {
+        if (isWebUnimplementedError(error)) {
+          setReloadTavernState("idle");
+          return;
+        }
+        const rawMessage = extractErrorMessage(error);
+        if (NO_TAVERN_OPEN_ERROR_RE.test(rawMessage)) {
+          setReloadTavernState("unavailable");
+          return;
+        }
         setReloadTavernState("idle");
-        if (isWebUnimplementedError(error)) return;
         const friendly = humanizeNativeError(error);
         const stage = ignoreCache ? "hard-reload-tavern" : "reload-tavern";
         const context = createDiagnosticContext(error, {
@@ -224,6 +245,7 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
     isOpen,
     isWindows,
     pullToRefresh,
+    canReloadTavern,
     reloadTavernState,
     renderSettings,
     canSetPerformancePreset,
@@ -370,8 +392,14 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
               <AppSettingsRow
                 label="刷新酒馆页面"
                 desc={
-                  reloadTavernState === "reloading"
+                  contentOpenMode === "browser"
+                    ? "当前为系统浏览器打开模式，请在浏览器内刷新页面"
+                    : !canReloadTavern
+                    ? "请先启动并打开酒馆后再刷新页面"
+                    : reloadTavernState === "reloading"
                     ? "正在刷新当前酒馆页面"
+                    : reloadTavernState === "unavailable"
+                    ? "当前没有已打开的酒馆页面，请先打开酒馆"
                     : reloadTavernState === "hard-reloaded"
                     ? "已请求强制清缓存刷新酒馆页面"
                     : reloadTavernState === "reloaded"
@@ -381,13 +409,13 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
               >
                 <div className="app-settings-actions">
                   <ActionButton
-                    disabled={reloadTavernState === "reloading"}
+                    disabled={!canReloadTavern || reloadTavernState === "reloading"}
                     onClick={() => handleReloadTavern(false)}
                   >
                     刷新
                   </ActionButton>
                   <ActionButton
-                    disabled={reloadTavernState === "reloading"}
+                    disabled={!canReloadTavern || reloadTavernState === "reloading"}
                     onClick={() => handleReloadTavern(true)}
                   >
                     强刷

@@ -257,7 +257,10 @@ export const nativePreview: TarvenEnvPlugin = {
       message: `合成命令已接收: ${options.text}`, level: "info", source: "command",
     });
   },
-  async reloadTavern(options?: { ignoreCache?: boolean }) { record("reloadTavern", options); },
+  async reloadTavern(options?: { ignoreCache?: boolean }) {
+    record("reloadTavern", options);
+    return { success: true, reloaded: true };
+  },
   async clearWebViewData() { record("clearWebViewData"); },
   async exportInstance(options: { instanceId: string; installPath?: string; targetZipPath?: string }) {
     record("exportInstance", options);

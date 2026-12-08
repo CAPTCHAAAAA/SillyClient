@@ -178,3 +178,54 @@ test("v1.15.5 UI and route contracts remain intact across modals, onboarding, an
   assert.equal(manageModal.includes("draftConfig.maxOldSpaceSizeMb"), true);
   assert.equal(manageModal.includes("自动（系统管理）"), true);
 });
+
+test("reloadTavern no-tavern-open guard aligns plugin contract, route prop, button disablement, and non-error state", () => {
+  const pluginSource = fs.readFileSync(path.join(ROOT, "src/capacitor-plugin.ts"), "utf8");
+  assert.equal(pluginSource.includes("export interface ReloadTavernResult"), true);
+  assert.equal(
+    pluginSource.includes("reloadTavern(options?: { ignoreCache?: boolean }): Promise<ReloadTavernResult | void>"),
+    true
+  );
+
+  const previewSource = fs.readFileSync(path.join(ROOT, "src/dev/native-preview.ts"), "utf8");
+  assert.match(previewSource, /async reloadTavern[\s\S]*?return\s*\{\s*success:\s*true,\s*reloaded:\s*true\s*\}/);
+
+  const onboardingRuntime = fs.readFileSync(
+    path.join(ROOT, "src/components/onboarding/onboarding-runtime.ts"),
+    "utf8"
+  );
+  assert.match(onboardingRuntime, /async reloadTavern[\s\S]*?return\s*\{\s*success:\s*true,\s*reloaded:\s*true\s*\}/);
+
+  const routeSource = fs.readFileSync(path.join(ROOT, "src/routes/index.tsx"), "utf8");
+  assert.match(
+    routeSource,
+    /canReloadTavern=\{instances\.some\(\(inst\)\s*=>\s*inst\.status === "running"\)\s*&&\s*contentOpenMode !== "browser"\}/
+  );
+
+  const settingsDrawer = fs.readFileSync(
+    path.join(ROOT, "src/components/modals/AppSettingsDrawer.tsx"),
+    "utf8"
+  );
+  assert.equal(settingsDrawer.includes("canReloadTavern?: boolean"), true);
+  assert.equal(settingsDrawer.includes("if (!canReloadTavern || reloadTavernState === \"reloading\") return;"), true);
+  const disabledMatches =
+    settingsDrawer.match(/disabled=\{!canReloadTavern \|\| reloadTavernState === "reloading"\}/g) || [];
+  assert.equal(disabledMatches.length, 2);
+
+  const reloadHandlerMatch = settingsDrawer.match(/const handleReloadTavern =[\s\S]*?^\s{2}\};/m);
+  assert.ok(reloadHandlerMatch, "handleReloadTavern handler should exist");
+  const reloadHandler = reloadHandlerMatch[0];
+  assert.equal(reloadHandler.includes("result.reloaded === false"), true);
+  assert.match(
+    reloadHandler,
+    /if\s*\(result && result\.reloaded === false\)\s*\{\s*setReloadTavernState\("unavailable"\);\s*return;\s*\}/
+  );
+  assert.match(
+    reloadHandler,
+    /if\s*\(NO_TAVERN_OPEN_ERROR_RE\.test\(rawMessage\)\)\s*\{\s*setReloadTavernState\("unavailable"\);\s*return;\s*\}/
+  );
+  // Confirm unavailable branch returns before reportGlobalError
+  assert.ok(reloadHandler.indexOf('setReloadTavernState("unavailable")') < reloadHandler.indexOf("reportGlobalError"));
+  assert.equal(settingsDrawer.includes("当前没有已打开的酒馆页面，请先打开酒馆"), true);
+  assert.equal(settingsDrawer.includes("请先启动并打开酒馆后再刷新页面"), true);
+});

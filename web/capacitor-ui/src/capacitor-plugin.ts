@@ -248,6 +248,12 @@ export interface ProvisionAndStartResult {
   installPathMode?: InstallPathMode
 }
 
+export interface ReloadTavernResult {
+  success?: boolean;
+  reloaded?: boolean;
+  reason?: "no-tavern-open" | string;
+}
+
 export interface TarvenEnvPlugin {
   provisionAndStart(options: {
     port: number
@@ -319,8 +325,8 @@ export interface TarvenEnvPlugin {
   /** 在当前平台的原生控制台中执行命令。 */
   sendCommand(options: { text: string; instanceId?: string }): Promise<void>
 
-  /** 刷新酒馆 WebView（可选传入 ignoreCache 强刷清缓存）。 */
-  reloadTavern(options?: { ignoreCache?: boolean }): Promise<void>
+  /** 刷新酒馆 WebView（可选传入 ignoreCache 强刷清缓存；无已打开酒馆时返回 reloaded: false 而不抛错）。 */
+  reloadTavern(options?: { ignoreCache?: boolean }): Promise<ReloadTavernResult | void>
 
   /** 清空宿主 WebView 缓存/Cookie/历史。 */
   clearWebViewData(): Promise<void>
