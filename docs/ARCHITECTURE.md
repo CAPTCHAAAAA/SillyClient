@@ -80,7 +80,7 @@ flowchart LR
 | 视口路由 | `docs/scripts/viewport-router.js` | 按宽高比选择桌面或移动入口，并保留显式预览参数 |
 | 局部动效 | `docs/scripts/effects-runtime.js`、`component-*.js` | 文本、悬浮与组件反馈 |
 
-`SillyClient_Assets/models/blender/模拟场景.blend` 是开屏视角与设备相对姿态的视觉基准。网页不会导出或叠加第二份场景模型；`device-scene-config.js` 只保存坐标系换算后的相机与姿态数据，`phone-model.js` 仍使用原始手机、电脑 GLB 在同一画布中实时渲染。第二页电脑的第一状态保留模型原始铰链角，第二、第三状态根据屏幕与键盘网格法线求解严格垂直角。
+`Local/assets/models/blender/模拟场景.blend` 是开屏视角与设备相对姿态的视觉基准。网页不会导出或叠加第二份场景模型；`device-scene-config.js` 只保存坐标系换算后的相机与姿态数据，`phone-model.js` 仍使用原始手机、电脑 GLB 在同一画布中实时渲染。第二页电脑的第一状态保留模型原始铰链角，第二、第三状态根据屏幕与键盘网格法线求解严格垂直角。
 
 颜色和全局排版修改从 `theme.css` 开始；模型、背景或页面布局修改进入对应模块，不在
 `index.html` 增加新的内联样式或脚本。`page.js` 和 `phone-model.js` 只负责装配，

@@ -109,7 +109,7 @@ flowchart TD
 ### 场景数据
 
 `device-scene-config.js` 是线上相机、设备姿态和三种展示状态的数值入口。
-资产库中的 `SillyClient_Assets/models/blender/模拟场景.blend` 是视觉基准，
+资产库中的 `Local/assets/models/blender/模拟场景.blend` 是视觉基准，
 但不会复制到 Pages 仓库。调整站位时只提交换算后的场景数据和经过验证的 GLB。
 
 ### 屏幕投影
@@ -164,16 +164,20 @@ flowchart TD
 web/capacitor-ui/
 ```
 
-主仓库中的 `docs/app/` 和 `docs/phone-demo.html` 是生成物。产品前端变化时按以下顺序
-更新：
+主仓库中的 `docs/app/` 和 `docs/phone-demo.html` 是生成物。**严禁直接在主仓 `main` 检出目录运行构建或同步脚本，也严禁为了本地视频/Blender 贴图录屏去覆写仓库 `docs/`。**
 
-1. 在本仓库构建 `web/capacitor-ui/`。
-2. 在主仓库运行
-   `node scripts/sync-pages-app.mjs <capacitor-ui/dist>`。
-3. 检查 `docs/app/` 和 `docs/phone-demo.html` 的差异。
-4. 重新生成手机与电脑屏幕纹理。
-5. 重新导出三张移动产品帧。
-6. 运行页面验证，再提交主仓库。
+- **场景 A：本地媒体/Blender 屏幕贴图沙盒构建（零仓库改动）**
+  1. 在隔离前端工作树（`.worktrees/common-frontend/web/capacitor-ui`）直接调用本地 `./node_modules/.bin/tsc --noEmit` 与 `./node_modules/.bin/vite build`（勿用 `pnpm run` 以免重置共享依赖软链）。
+  2. 指定外部沙盒输出目录：
+     `node scripts/sync-pages-app.mjs web/capacitor-ui/dist --out-dir D:/BACKUP/Project/SillyClient/Local/tmp/showcase-docs`
+  3. 对生成的 `Local/tmp/showcase-docs/phone-demo.html` 启动本地静态服务录屏，任务结束后清理 `dist/` 与临时输出。
+
+- **场景 B：正式更新线上 GitHub Pages（仅获明确发布指令时在工作树执行）**
+  1. 在隔离工作树（`.worktrees/common-frontend`）构建 `web/capacitor-ui/`（直调本地 `node_modules/.bin/*`）。
+  2. 在该工作树内运行 `node scripts/sync-pages-app.mjs web/capacitor-ui/dist`。
+  3. 检查 `docs/app/` 和 `docs/phone-demo.html` 的差异。
+  4. 重新生成手机与电脑屏幕纹理并导出三张移动产品帧。
+  5. 运行 `node scripts/validate-pages.mjs` 与页面视觉验证，提交后快进合入主仓 `main` 并推送。
 
 同步脚本会修改资源路径、强制展示模式并设置默认安全区。不要手工把功能补丁写进
 `docs/app/` 或 `phone-demo.html`，否则下一次同步会覆盖。
