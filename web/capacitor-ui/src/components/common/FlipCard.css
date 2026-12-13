@@ -497,8 +497,13 @@ body[data-preview-light] .flip-card[data-reordering="true"]:not(:has([data-froze
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Keep the inline pointer displacement while disabling animated transforms. */
   .flip-card,
-  .flip-card:active:not([data-disabled]),
+  .flip-card:active:not([data-disabled]) {
+    transform: none;
+    transition: none !important;
+  }
+
   .flip-card[data-dropping="true"] .flip-card__rotor {
     transform: none !important;
     transition: none !important;

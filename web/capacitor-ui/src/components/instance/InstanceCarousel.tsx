@@ -599,7 +599,7 @@ const InstanceCarouselComponent = forwardRef<InstanceCarouselRef, InstanceCarous
       justReorderedRef.current = true;
       carouselRef.current?.setAttribute("data-carousel-click-blocked", "true");
       reorderSamplesRef.current = [{ x: start.x, t: performance.now() }];
-      reorderLiftRef.current = 0;
+      reorderLiftRef.current = reducedMotionRef.current ? 1 : 0;
 
       const initial = {
         active: true,
@@ -610,6 +610,7 @@ const InstanceCarouselComponent = forwardRef<InstanceCarouselRef, InstanceCarous
       };
       reorderStateRef.current = initial;
       setReorderState(initial);
+      if (reducedMotionRef.current) return;
       const liftToken = liftTokenRef.current + 1;
       liftTokenRef.current = liftToken;
       const liftStarted = performance.now();
@@ -977,7 +978,8 @@ const InstanceCarouselComponent = forwardRef<InstanceCarouselRef, InstanceCarous
     const draggedCard = cards[state.draggedIndex];
     if (draggedCard) {
       if (dragPlateBaseRef.current) {
-        applyFrozenPlateTransformFromBase(dragPlateBaseRef.current, offset, lift);
+        // Reduced motion leaves the rotor flat, so only undo the pointer displacement.
+        applyFrozenPlateTransformFromBase(dragPlateBaseRef.current, offset, reducedMotionRef.current ? 0 : lift);
       } else {
         const innerCard = draggedCard.querySelector<HTMLElement>(".motion-instance-card[data-frozen-plate]");
         if (innerCard) syncFrozenPlatePosition(innerCard);

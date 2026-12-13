@@ -8,33 +8,41 @@
   outline-offset: 2px;
 }
 
-@property --console-reveal {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
 /* The terminal gives up one natural row. Keep the buttons full-size at
-   the bottom and derive their reveal from the same motion, even on reversal. */
+   the bottom and animate them via direct GPU transform + opacity transitions. */
 .running-console-card__action-drawer {
-  --console-reveal: 0;
   --console-motion: var(--motion-card-close);
   display: grid;
   align-content: end;
   grid-template-rows: 0fr;
   pointer-events: none;
   transform-origin: center bottom;
-  transform: translateY(calc(19px * (1 - var(--console-reveal))))
-    scale(calc(0.9 + 0.1 * var(--console-reveal)));
-  opacity: clamp(0, (var(--console-reveal) - 0.64) / 0.36, 1);
-  transition: grid-template-rows var(--console-motion), --console-reveal var(--console-motion);
+  transform: translate3d(0, 19px, 0) scale(0.9);
+  opacity: 0;
 }
 
 .running-console-card__action-drawer[aria-hidden="false"] {
-  --console-reveal: 1;
   --console-motion: var(--motion-card-open);
   grid-template-rows: 1fr;
   pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .running-console-card__action-drawer {
+    transition:
+      grid-template-rows var(--console-motion),
+      transform var(--console-motion),
+      opacity 117ms ease-out 0s;
+  }
+
+  .running-console-card__action-drawer[aria-hidden="false"] {
+    transition:
+      grid-template-rows var(--console-motion),
+      transform var(--console-motion),
+      opacity 158ms ease-out 282ms;
+  }
 }
 
 /* A button can slide under a stationary cursor without a pointer move. */

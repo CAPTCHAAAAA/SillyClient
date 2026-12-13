@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { getAppliedUiScale } from "../../lib/ui-scale";
 
 const alphaCache = new WeakMap<HTMLImageElement, { src: string; transparent: boolean }>();
@@ -72,6 +73,14 @@ export function applyFrozenPlateTransformFromBase(
   base.world.style.transform = `scale(${invS.toFixed(5)}) translate3d(${-curLeft.toFixed(2)}px, ${-curTop.toFixed(2)}px, 0)`;
 }
 
+export function isAndroidPlatform(node?: Element | null): boolean {
+  try {
+    if (Capacitor.getPlatform() === "android") return true;
+  } catch {}
+  if (node?.closest?.('[data-platform="android"]')) return true;
+  return typeof document !== "undefined" && Boolean(document.querySelector('[data-platform="android"]'));
+}
+
 // DOMRect includes root zoom; offsetWidth and CSS translations are in logical pixels.
 function plateTransform(rect: DOMRect, width: number, height: number, zoom: number) {
   // offsetWidth/Height round to integers. Don't stretch a viewport-sized image
@@ -81,9 +90,45 @@ function plateTransform(rect: DOMRect, width: number, height: number, zoom: numb
   return `scale(${x.toFixed(5)}, ${y.toFixed(5)}) translate3d(${(-rect.left / zoom).toFixed(2)}px, ${(-rect.top / zoom).toFixed(2)}px, 0)`;
 }
 
-export function measurePlateTransform(element: HTMLElement, zoom = getAppliedUiScale()) {
+function unscaledPlateTransform(element: HTMLElement, rect: DOMRect, zoom: number) {
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+  const scaledW = rect.width / zoom;
+  const scaledH = rect.height / zoom;
+  let left = rect.left / zoom;
+  let top = rect.top / zoom;
+  // Project a mid-scale shell (e.g. @starting-style scale: 0.976) back to its
+  // resting unscaled origin so the sampled world stays at 1.0 raster scale on
+  // Android WebView without per-frame Skia tile invalidation.
+  if (Math.abs(width - scaledW) > 0.5 || Math.abs(height - scaledH) > 0.5) {
+    const origin = typeof getComputedStyle === "function" ? getComputedStyle(element).transformOrigin : "";
+    const [oxRaw, oyRaw] = origin.split(/\s+/);
+    const ox = Number.parseFloat(oxRaw);
+    const oy = Number.parseFloat(oyRaw);
+    const sx = width > 0 ? scaledW / width : 1;
+    const sy = height > 0 ? scaledH / height : 1;
+    const isOriginZero = Number.isFinite(ox) && Number.isFinite(oy) && Math.abs(ox) < 0.5 && Math.abs(oy) < 0.5;
+    if (isOriginZero) {
+      left -= (width - scaledW) * 0.5;
+      top -= (height - scaledH) * 0.5;
+    } else {
+      left -= (Number.isFinite(ox) ? ox : width * 0.5) * (1 - sx);
+      top -= (Number.isFinite(oy) ? oy : height * 0.5) * (1 - sy);
+    }
+  }
+  return `translate3d(${(-Math.round(left)).toFixed(0)}px, ${(-Math.round(top)).toFixed(0)}px, 0)`;
+}
+
+export function measurePlateTransform(
+  element: HTMLElement,
+  zoom = getAppliedUiScale(),
+  options?: { allowInverseScale?: boolean }
+) {
   const rect = element.getBoundingClientRect();
   if (rect.width < 4 || rect.height < 4) return null;
+  if (options?.allowInverseScale === false) {
+    return unscaledPlateTransform(element, rect, zoom);
+  }
   return plateTransform(rect, element.offsetWidth, element.offsetHeight, zoom);
 }
 
@@ -182,7 +227,10 @@ function refreshFrozenPlates(targets: FrozenPlateRefresh[]) {
     const { card, host, allowWhileReordering } = target;
     if (!card.isConnected || !host.isConnected) return [];
     if (!allowWhileReordering && card.closest("[data-reordering='true'], [data-dropping='true'], [data-reorder-committing='true']")) return [];
-    const transform = measurePlateTransform(card, zoom);
+    const isSurfaceBackdrop = host === card && host.classList.contains("surface-backdrop");
+    const allowInverseScale = !(isSurfaceBackdrop && isAndroidPlatform(host));
+    const measureTarget = isSurfaceBackdrop && host.parentElement ? host.parentElement : card;
+    const transform = measurePlateTransform(measureTarget, zoom, { allowInverseScale });
     if (!transform) return [];
     const page = app ?? card.closest(".min-h-screen");
     const sceneKey = page || card;

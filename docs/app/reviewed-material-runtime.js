@@ -74,7 +74,9 @@
             opacity: 0.9;
             transform: none !important;
             filter: none !important;
-            transition: opacity 160ms ease !important;
+            transition:
+              color var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+              opacity var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)) !important;
           }
 
           header.fixed.left-0.right-0.z-50 > div.h-12 > .flex-1 > button::before {
@@ -89,8 +91,8 @@
               0 0.5px 0 rgba(255, 255, 255, 0.025);
             transform: none;
             transition:
-              background-color 160ms ease,
-              box-shadow 160ms ease,
+              background-color var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+              box-shadow var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)),
               transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
             pointer-events: none;
             z-index: -1;
@@ -124,6 +126,10 @@
               inset 0 1.75px 2.75px rgba(0, 0, 0, 0.29),
               inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.045);
             transform: scale(0.985);
+            transition:
+              background-color 90ms cubic-bezier(0.2, 0, 0, 1),
+              box-shadow 90ms cubic-bezier(0.2, 0, 0, 1),
+              transform 90ms cubic-bezier(0.2, 0, 0, 1);
           }
 
           /* 两侧功能键：保留原点击热区，用居中的圆形内层形成 Home 键式轻微内凹反差。 */
@@ -137,7 +143,9 @@
             backdrop-filter: none !important;
             opacity: 0.9;
             transform: none !important;
-            transition: opacity 160ms ease !important;
+            transition:
+              color var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+              opacity var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)) !important;
           }
 
           header.fixed.left-0.right-0.z-50 > div.h-12 .ios-glass-btn::before {
@@ -155,8 +163,8 @@
               0 0.5px 0 rgba(255, 255, 255, 0.025);
             transform: translate(-50%, -50%);
             transition:
-              background-color 160ms ease,
-              box-shadow 160ms ease,
+              background-color var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+              box-shadow var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)),
               transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
             pointer-events: none;
             z-index: -1;
@@ -184,6 +192,10 @@
               inset 0 1.75px 2.75px rgba(0, 0, 0, 0.29),
               inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.045);
             transform: translate(-50%, -50%) scale(0.965);
+            transition:
+              background-color 90ms cubic-bezier(0.2, 0, 0, 1),
+              box-shadow 90ms cubic-bezier(0.2, 0, 0, 1),
+              transform 90ms cubic-bezier(0.2, 0, 0, 1);
           }
 
           header.fixed.left-0.right-0.z-50 > div.h-12 .ios-glass-btn:active svg {
@@ -276,15 +288,6 @@
               inset 0 0.5px 0 rgba(255, 255, 255, 0.56) !important;
           }
 
-          /* 2b — 菜单弹出/收回动画：显式启用应用自带的 panel-pop 序列 */
-          .ios-floating-menu.bg-panel-enter {
-            animation: panel-pop-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both !important;
-          }
-
-          .ios-floating-menu.bg-panel-exit {
-            animation: panel-pop-out 0.3s cubic-bezier(0.22, 1, 0.36, 1) both !important;
-          }
-
           @keyframes preview-panel-fade-in {
             from { opacity: 0; }
           }
@@ -299,22 +302,22 @@
             z-index: 10;
           }
 
-          [data-preview-wallpaper] {
+          [data-app-backdrop="image"] {
             overflow: hidden;
             isolation: isolate;
           }
 
-          [data-preview-wallpaper]::before,
-          [data-preview-wallpaper]::after {
+          [data-app-backdrop="image"]::before,
+          [data-app-backdrop="image"]::after {
             content: "";
             position: absolute;
             pointer-events: none;
           }
 
-          [data-preview-wallpaper]::before {
+          [data-app-backdrop="image"]::before {
             z-index: 0;
             inset: -20px;
-            background-image: var(--preview-wallpaper-image);
+            background-image: inherit;
             background-position: center;
             background-repeat: no-repeat;
             background-size: cover;
@@ -322,7 +325,7 @@
             transform: scale(1.045);
           }
 
-          [data-preview-wallpaper]::after {
+          [data-app-backdrop="image"]::after {
             z-index: 1;
             inset: 0;
             background: rgba(16, 10, 16, 0.23);
@@ -330,8 +333,14 @@
             backdrop-filter: blur(1px);
           }
 
-          body[data-preview-light] [data-preview-wallpaper]::after {
+          body[data-preview-light] [data-app-backdrop="image"]::after {
             background: rgba(255, 255, 255, 0.28);
+          }
+
+          @media (prefers-reduced-motion: no-preference) {
+            [data-app-backdrop="image"]::after {
+              transition: background-color var(--motion-switch);
+            }
           }
 
           [data-preview-logo] > span {
@@ -371,6 +380,8 @@
             user-select: none;
             max-height: calc(100vh - 32px);
             overflow-y: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
             opacity: 1;
             visibility: visible;
             pointer-events: auto;
@@ -597,7 +608,8 @@
             max-height: 144px;
             margin-top: 5px;
             overflow-y: auto;
-            scrollbar-width: thin;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
           }
 
           .preview-tuning-history-empty {
@@ -752,144 +764,126 @@
           .preview-tuning-panel.preview-tuning-panel--draggable {
             max-height: calc(100vh - 48px);
             overflow-y: auto;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
           }
 
           .preview-tuning-panel.preview-tuning-panel--draggable::-webkit-scrollbar {
-            width: 4px;
+            display: none;
+            width: 0;
+            height: 0;
           }
 
-          .preview-tuning-panel.preview-tuning-panel--draggable::-webkit-scrollbar-thumb {
-            border-radius: 9999px;
-            background: rgba(255, 255, 255, 0.12);
+          /* 磨砂强度：内凹轨道不动。进度溶进轨道，滑杆是细环，拖动无极跟手。 */
+          @property --blur-t {
+            syntax: "<number>";
+            inherits: true;
+            initial-value: 0;
           }
 
-          /* 磨砂强度滑块：恢复原点纹凹槽，保留当前扁平拨杆。 */
+          .preview-blur-field {
+            position: relative;
+            height: 22px;
+            touch-action: none;
+            cursor: grab;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: --blur-t 220ms cubic-bezier(0.22, 1, 0.36, 1);
+          }
+
+          .preview-blur-field.is-dragging {
+            cursor: grabbing;
+            transition: none;
+          }
+
+          .preview-blur-field:focus-visible {
+            outline: none;
+          }
+
+          .preview-blur-track {
+            position: relative;
+            height: 22px;
+            border-radius: 999px;
+            overflow: hidden;
+            background:
+              linear-gradient(100deg, rgba(255, 255, 255, 0.07), transparent 42%, rgba(0, 0, 0, 0.08) 100%),
+              linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.035));
+            -webkit-backdrop-filter: blur(12.9px) saturate(1.35);
+            backdrop-filter: blur(12.9px) saturate(1.35);
+            box-shadow:
+              inset 0 2px 4px rgba(0, 0, 0, 0.28),
+              inset 1.11px 1.67px 4.45px rgba(0, 0, 0, 0.10),
+              inset 1.11px 1.67px 4.45px rgba(0, 0, 0, 0.08),
+              inset 0 -0.7px 1px rgba(255, 255, 255, 0.16);
+          }
+
+          .preview-blur-fill {
+            position: absolute;
+            z-index: 0;
+            inset: 0 auto 0 0;
+            width: calc(20px + (100% - 22px) * var(--blur-t, 0));
+            max-width: 100%;
+            border-radius: inherit;
+            pointer-events: none;
+            background:
+              linear-gradient(90deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08) calc(100% - 18px), rgba(255, 255, 255, 0));
+          }
+
+          .preview-blur-knob {
+            --t: var(--blur-t, 0);
+            position: absolute;
+            z-index: 2;
+            top: 50%;
+            left: calc(11px + (100% - 22px) * var(--t, 0));
+            width: 18px;
+            height: 18px;
+            border: none;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow:
+              0 1px 2px rgba(0, 0, 0, 0.16),
+              inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+          }
+
           .preview-blur-slider {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            opacity: 0.001;
+            cursor: pointer;
+            pointer-events: none;
             -webkit-appearance: none;
             appearance: none;
-            width: 100%;
-            height: 24px;
             background: transparent;
             outline: none;
-            cursor: pointer;
           }
 
-          .preview-blur-slider::-webkit-slider-runnable-track {
-            height: 13px;
-            border-radius: 9999px;
-            border: 1px solid rgba(255, 255, 255, 0.07);
-            background-image:
-              radial-gradient(circle at 50% 50%,
-                rgba(255, 255, 255, 0.17) 0 0.9px,
-                rgba(255, 255, 255, 0.17) 0.9px,
-                transparent 1.9px),
-              linear-gradient(to right,
-                rgba(255, 255, 255, 0.10) var(--pct, 44%),
-                rgba(255, 255, 255, 0.03) calc(var(--pct, 44%) + 8px));
-            background-size:
-              14px 100%,
-              100% 100%;
-            background-repeat: repeat-x, no-repeat;
+          body[data-preview-light] .preview-blur-track {
+            background:
+              linear-gradient(100deg, rgba(255, 255, 255, 0.34), transparent 46%, rgba(28, 18, 24, 0.05) 100%),
+              linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.28));
             box-shadow:
-              inset 0 1.5px 3px rgba(0, 0, 0, 0.16),
-              inset 0 -0.5px 0 rgba(255, 255, 255, 0.045);
+              inset 0 2px 4px rgba(28, 18, 24, 0.12),
+              inset 1.11px 1.67px 4.45px rgba(28, 18, 24, 0.10),
+              inset 1.11px 1.67px 4.45px rgba(28, 18, 24, 0.06),
+              inset 0 -0.56px 1.11px rgba(255, 255, 255, 0.45);
           }
 
-          .preview-blur-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 18px;
-            height: 10px;
-            margin-top: 1.5px;
-            border: 0;
-            border-radius: 5px;
-            background: rgba(232, 229, 235, 0.94);
+          body[data-preview-light] .preview-blur-knob {
+            background: #fff;
             box-shadow:
-              0 1px 2px rgba(7, 5, 10, 0.24),
-              inset 0 0 0 0.5px rgba(28, 23, 34, 0.16),
-              inset 0 0.5px 0 rgba(255, 255, 255, 0.48);
-            cursor: pointer;
+              0 1px 2px rgba(28, 18, 24, 0.14),
+              inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
           }
 
-          .preview-blur-slider::-moz-range-track {
-            height: 13px;
-            border-radius: 9999px;
-            border: 1px solid rgba(255, 255, 255, 0.07);
-            background-image:
-              radial-gradient(circle at 50% 50%,
-                rgba(255, 255, 255, 0.17) 0 0.9px,
-                rgba(255, 255, 255, 0.17) 0.9px,
-                transparent 1.9px),
-              linear-gradient(to right,
-                rgba(255, 255, 255, 0.10) var(--pct, 44%),
-                rgba(255, 255, 255, 0.03) calc(var(--pct, 44%) + 8px));
-            background-size:
-              14px 100%,
-              100% 100%;
-            background-repeat: repeat-x, no-repeat;
-            box-shadow:
-              inset 0 1.5px 3px rgba(0, 0, 0, 0.16),
-              inset 0 -0.5px 0 rgba(255, 255, 255, 0.045);
-          }
-
-          .preview-blur-slider::-moz-range-thumb {
-            width: 18px;
-            height: 10px;
-            border: 0;
-            border-radius: 5px;
-            background: rgba(232, 229, 235, 0.94);
-            box-shadow:
-              0 1px 2px rgba(7, 5, 10, 0.24),
-              inset 0 0 0 0.5px rgba(28, 23, 34, 0.16),
-              inset 0 0.5px 0 rgba(255, 255, 255, 0.48);
-            cursor: pointer;
-          }
-
-          body[data-preview-light] .preview-blur-slider::-webkit-slider-runnable-track {
-            border-color: rgba(36, 30, 43, 0.10);
-            background-image:
-              radial-gradient(circle at 50% 50%,
-                rgba(36, 30, 43, 0.18) 0 0.9px,
-                rgba(36, 30, 43, 0.18) 0.9px,
-                transparent 1.9px),
-              linear-gradient(to right,
-                rgba(36, 30, 43, 0.12) var(--pct, 44%),
-                rgba(36, 30, 43, 0.045) calc(var(--pct, 44%) + 8px));
-            box-shadow:
-              inset 0 1.5px 3px rgba(36, 30, 43, 0.10),
-              inset 0 -0.5px 0 rgba(255, 255, 255, 0.5);
-          }
-
-          body[data-preview-light] .preview-blur-slider::-webkit-slider-thumb {
-            background: rgba(255, 255, 255, 0.94);
-            box-shadow:
-              0 1px 2px rgba(36, 30, 43, 0.15),
-              inset 0 0 0 0.5px rgba(36, 30, 43, 0.11),
-              inset 0 0.5px 0 rgba(255, 255, 255, 0.64);
-          }
-
-          body[data-preview-light] .preview-blur-slider::-moz-range-track {
-            border-color: rgba(36, 30, 43, 0.10);
-            background-image:
-              radial-gradient(circle at 50% 50%,
-                rgba(36, 30, 43, 0.18) 0 0.9px,
-                rgba(36, 30, 43, 0.18) 0.9px,
-                transparent 1.9px),
-              linear-gradient(to right,
-                rgba(36, 30, 43, 0.12) var(--pct, 44%),
-                rgba(36, 30, 43, 0.045) calc(var(--pct, 44%) + 8px));
-            box-shadow:
-              inset 0 1.5px 3px rgba(36, 30, 43, 0.10),
-              inset 0 -0.5px 0 rgba(255, 255, 255, 0.5);
-          }
-
-          body[data-preview-light] .preview-blur-slider::-moz-range-thumb {
-            background: rgba(255, 255, 255, 0.94);
-            box-shadow:
-              0 1px 2px rgba(36, 30, 43, 0.15),
-              inset 0 0 0 0.5px rgba(36, 30, 43, 0.11),
-              inset 0 0.5px 0 rgba(255, 255, 255, 0.64);
+          body[data-preview-light] .preview-blur-fill {
+            background:
+              linear-gradient(90deg, rgba(26, 22, 37, 0.16), rgba(26, 22, 37, 0.07) calc(100% - 18px), rgba(26, 22, 37, 0));
           }
 
           /* 4b — 壁纸导入组块：中性玻璃材质，替换原有大红大绿状态色 */
@@ -977,6 +971,18 @@
           .ios-toggle-track-active {
             background: #34c759 !important;
             border-color: transparent !important;
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+            box-shadow:
+              0 0 12px rgba(52, 199, 89, 0.4),
+              0 0 4px rgba(52, 199, 89, 0.2) !important;
+          }
+
+          .ios-floating-menu.is-light .ios-toggle-track-active {
+            background: #34c759 !important;
+            border-color: transparent !important;
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
             box-shadow:
               0 0 12px rgba(52, 199, 89, 0.4),
               0 0 4px rgba(52, 199, 89, 0.2) !important;
@@ -1077,7 +1083,7 @@
             background-color: rgb(var(--preview-danger-rgb) / 0.055) !important;
           }
 
-          .app-settings-action.is-danger {
+          .action-button.is-danger {
             background: rgb(var(--preview-danger-rgb) / 0.045) !important;
             color: rgb(var(--preview-danger-rgb) / 0.66) !important;
           }
@@ -1096,74 +1102,55 @@
               color: rgb(var(--preview-danger-rgb) / 0.84) !important;
             }
 
-            .app-settings-action.is-danger:hover {
+            .action-button.is-danger:hover {
               background: rgb(var(--preview-danger-rgb) / 0.09) !important;
               color: rgb(var(--preview-danger-rgb) / 0.84) !important;
             }
           }
 
-          /* 4d — 壁纸导入按钮：凸态 = vision-button，导入后凹陷 = vision-url-bar 配方 */
+          /* 4d — 壁纸导入按钮：去细边框纯透玻璃态，导入后保留柔和内凹阴影 */
           [data-preview-bg-panel] [data-preview-wallpaper-import] {
-            background: oklch(1 0 0 / 0.04) !important;
-            border: 1px solid oklch(1 0 0 / 0.08) !important;
+            background: rgba(255, 255, 255, 0.045) !important;
+            border: 0 !important;
+            border-color: transparent !important;
             box-shadow: none !important;
-            transition: background-color 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease !important;
+            transition:
+              color var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+              background-color var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+              box-shadow var(--motion-hover, 500ms) var(--motion-hover-ease, cubic-bezier(0.22, 1, 0.36, 1)) !important;
           }
 
           [data-preview-bg-panel] [data-preview-wallpaper-import]:hover {
-            background: oklch(1 0 0 / 0.1) !important;
+            background: rgba(255, 255, 255, 0.08) !important;
           }
 
           [data-preview-bg-panel] [data-preview-wallpaper-import][data-preview-has-wallpaper] {
-            background: oklch(0.3 0.01 270 / 0.30) !important;
-            border-color: oklch(0.3 0.012 270 / 0.35) !important;
+            background: oklch(0.3 0.01 270 / 0.28) !important;
+            border: 0 !important;
+            border-color: transparent !important;
             box-shadow:
-              inset 0 2px 4px oklch(0 0 0 / 0.25),
-              inset 0 1px 2px oklch(0 0 0 / 0.2),
-              0 1px 0 oklch(1 0 0 / 0.05) !important;
+              inset 0 2px 4px oklch(0 0 0 / 0.22),
+              inset 0 1px 2px oklch(0 0 0 / 0.16) !important;
           }
 
           body[data-preview-light] [data-preview-bg-panel] [data-preview-wallpaper-import] {
-            background: oklch(1 0 0 / 0.2) !important;
-            border: 1px solid oklch(1 0 0 / 0.15) !important;
+            background: rgba(26, 22, 37, 0.04) !important;
+            border: 0 !important;
+            border-color: transparent !important;
             box-shadow: none !important;
           }
 
           body[data-preview-light] [data-preview-bg-panel] [data-preview-wallpaper-import]:hover {
-            background: oklch(1 0 0 / 0.35) !important;
+            background: rgba(26, 22, 37, 0.07) !important;
           }
 
           body[data-preview-light] [data-preview-bg-panel] [data-preview-wallpaper-import][data-preview-has-wallpaper] {
-            background: oklch(0.4 0.005 270 / 0.12) !important;
-            border-color: oklch(0.3 0.008 270 / 0.2) !important;
+            background: rgba(26, 22, 37, 0.06) !important;
+            border: 0 !important;
+            border-color: transparent !important;
             box-shadow:
-              inset 0 2px 4px oklch(0.25 0.02 260 / 0.14),
-              inset 0 1px 2px oklch(0.25 0.02 260 / 0.10),
-              0 1px 0 oklch(1 0 0 / 0.5) !important;
-          }
-
-          /* 主题切换：根背景做短插值，真实主题提交后叠一层目标色淡出。
-             不保存旧 DOM，也不对整棵子树施加 transition。 */
-          #root > div[class*="duration-900"] {
-            transition-property: background-color !important;
-            transition-duration: 260ms !important;
-            transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
-          }
-
-          .preview-theme-wash {
-            position: fixed;
-            inset: 0;
-            z-index: 2147483646;
-            pointer-events: none;
-            opacity: 0;
-            contain: strict;
-            will-change: opacity;
-          }
-
-          @media (prefers-reduced-motion: reduce) {
-            #root > div[class*="duration-900"] {
-              transition-duration: 1ms !important;
-            }
+              inset 0 2px 4px oklch(0.25 0.02 260 / 0.12),
+              inset 0 1px 2px oklch(0.25 0.02 260 / 0.08) !important;
           }
 
           /* 5 — 实例卡片：保持原透明玻璃底 + 轻微柔焦边缘。
@@ -1176,7 +1163,7 @@
             -webkit-backdrop-filter: blur(var(--sf-blur, 0px)) saturate(var(--sf-sat, 1.1)) !important;
             backdrop-filter: blur(var(--sf-blur, 0px)) saturate(var(--sf-sat, 1.1)) !important;
             box-shadow:
-              inset 0 0 var(--sf-glow1-spread, 18px) 1px rgba(var(--sf-glow1-rgb, 228 186 204) / var(--sf-glow1, 0.11)),
+              inset 0 0 var(--sf-glow1-spread, 18px) 0 rgba(var(--sf-glow1-rgb, 228 186 204) / var(--sf-glow1, 0.11)),
               inset 0 0 var(--sf-glow2-spread, 40px) 0 rgba(var(--sf-glow2-rgb, 196 120 142) / var(--sf-glow2, 0.01)),
               0 var(--sf-sh-y, 3px) var(--sf-sh-blur, 12px) rgba(var(--sf-sh-rgb, 7 5 10) / var(--sf-sh-a, 0.075)) !important;
             transition: box-shadow 400ms cubic-bezier(0.22, 1, 0.36, 1) !important;
@@ -1247,7 +1234,7 @@
               transform var(--tilt-dur, 150ms) cubic-bezier(0.16, 1, 0.3, 1) !important;
           }
 
-          .carousel-scrollbar-hidden:not([data-carousel-committing]) > [data-card-motion-managed]:not(.motion-instance-card):not([data-reordering]):not([data-dropping]):not([data-reorder-committing]) {
+          .carousel-scrollbar-hidden:not([data-carousel-committing]) > [data-card-motion-managed]:not(.flip-card):not(.motion-instance-card):not([data-reordering]):not([data-dropping]):not([data-reorder-committing]) {
             transition: transform var(--tilt-dur, 150ms) cubic-bezier(0.16, 1, 0.3, 1) !important;
           }
 
@@ -1270,53 +1257,55 @@
           }
 
           /* 主题模式差异仅剩发光色；浓度/雾/遮罩统一由调试面板全局变量控制 */
-          body[data-preview-light] .motion-instance-card {
+          body[data-preview-light] .motion-instance-card:not(.flip-card__face *) {
             box-shadow:
-              inset 0 0 var(--sf-glow1-spread, 18px) 1px rgba(var(--sf-glow1-rgb, 96 84 76) / var(--sf-glow1, 0.11)),
+              inset 0 0 var(--sf-glow1-spread, 18px) 0 rgba(var(--sf-glow1-rgb, 96 84 76) / var(--sf-glow1, 0.11)),
               inset 0 0 var(--sf-glow2-spread, 40px) 0 rgba(var(--sf-glow2-rgb, 110 96 86) / var(--sf-glow2, 0.01)),
               0 var(--sf-sh-y, 3px) var(--sf-sh-blur, 12px) rgba(var(--sf-sh-rgb, 120 100 80) / var(--sf-sh-a, 0.075)) !important;
           }
 
-          body[data-preview-light] .motion-instance-card:hover {
+          body[data-preview-light] .motion-instance-card:not(.flip-card__face *):hover {
             box-shadow:
-              inset 0 0 var(--sf-glow1-spread, 18px) 1px rgba(var(--sf-glow1-rgb, 96 84 76) / var(--sf-glow1, 0.11)),
+              inset 0 0 var(--sf-glow1-spread, 18px) 0 rgba(var(--sf-glow1-rgb, 96 84 76) / var(--sf-glow1, 0.11)),
               inset 0 0 var(--sf-glow2-spread, 40px) 0 rgba(var(--sf-glow2-rgb, 110 96 86) / var(--sf-glow2, 0.01)),
               0 var(--sf-sh-y, 3px) var(--sf-sh-blur, 12px) rgba(var(--sf-sh-rgb, 120 100 80) / var(--sf-sh-a, 0.075)) !important;
           }
 
           /* 黑夜模式（indigo 系，与源码暗夜按钮 indigo-500 同族） */
-          body[data-preview-dark-mode] .motion-instance-card {
+          body[data-preview-dark-mode] .motion-instance-card:not(.flip-card__face *) {
             box-shadow:
-              inset 0 0 var(--sf-glow1-spread, 18px) 1px rgba(var(--sf-glow1-rgb, 151 171 255) / var(--sf-glow1, 0.11)),
+              inset 0 0 var(--sf-glow1-spread, 18px) 0 rgba(var(--sf-glow1-rgb, 151 171 255) / var(--sf-glow1, 0.11)),
               inset 0 0 var(--sf-glow2-spread, 40px) 0 rgba(var(--sf-glow2-rgb, 120 140 230) / var(--sf-glow2, 0.01)),
               0 var(--sf-sh-y, 3px) var(--sf-sh-blur, 12px) rgba(var(--sf-sh-rgb, 7 5 10) / var(--sf-sh-a, 0.075)) !important;
           }
 
-          body[data-preview-dark-mode] .motion-instance-card:hover {
+          body[data-preview-dark-mode] .motion-instance-card:not(.flip-card__face *):hover {
             box-shadow:
-              inset 0 0 var(--sf-glow1-spread, 18px) 1px rgba(var(--sf-glow1-rgb, 151 171 255) / var(--sf-glow1, 0.11)),
+              inset 0 0 var(--sf-glow1-spread, 18px) 0 rgba(var(--sf-glow1-rgb, 151 171 255) / var(--sf-glow1, 0.11)),
               inset 0 0 var(--sf-glow2-spread, 40px) 0 rgba(var(--sf-glow2-rgb, 120 140 230) / var(--sf-glow2, 0.01)),
               0 var(--sf-sh-y, 3px) var(--sf-sh-blur, 12px) rgba(var(--sf-sh-rgb, 7 5 10) / var(--sf-sh-a, 0.075)) !important;
           }
 
           /* 已创建实例卡：去掉源码内联的灰/黑遮罩盖层与 blur 磨砂，
              遮罩统一由内容层的酒红渐变（下方规则）承担 */
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) > div:first-child > div[style*="background"] {
+          .motion-instance-card:not([data-create-card]) > div:first-child > div[style*="background"],
+          .motion-instance-card:not([data-create-card]) > div.absolute.inset-0 > div[style*="background"] {
             background: transparent !important;
             -webkit-backdrop-filter: none !important;
             backdrop-filter: none !important;
           }
 
           /* 源码里 hover 前后的黑色渐变遮罩层（bg-gradient-to-t from-black/...）压成透明 */
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) > div[class*="from-black"] {
+          .motion-instance-card:not([data-create-card]) > div[class*="from-black"],
+          .motion-instance-card:not([data-create-card]) > div[class*="from-white"] {
             background-image: none !important;
             background: transparent !important;
           }
 
           /* 收起/展开遮罩各自独立成固定合成层，只交叉淡入淡出；
              遮罩不再参与详情内容的弹性位移。 */
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .relative.h-full.flex-col {
+          .motion-instance-card:not([data-create-card]) > .relative,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col {
             --card-reveal-ease: cubic-bezier(0.2, 0, 0, 1);
             --card-focus-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
             --card-fade-ease: cubic-bezier(0.4, 0, 0.2, 1);
@@ -1325,90 +1314,102 @@
             background: transparent !important;
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative::before,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative::after,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .relative.h-full.flex-col::before,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .relative.h-full.flex-col::after {
+          /* 收起/展开遮罩各自独立成固定合成层，只交叉淡入淡出；
+             inset: -1px 完整覆盖 26px 圆角内壁，杜绝高 DPR 边缘露边与上半段断层。 */
+          .motion-instance-card:not([data-create-card]) > .relative::before,
+          .motion-instance-card:not([data-create-card]) > .relative::after,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
             content: "";
             position: absolute;
             z-index: 0;
-            inset: 0;
+            inset: -1px;
             border-radius: inherit;
             pointer-events: none;
             transform: none !important;
             will-change: opacity;
+            --sc-cover-day: 0;
+            --sc-cover-night: calc(1 - var(--sc-cover-day));
+            transition: opacity 460ms var(--card-fade-ease);
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative::before,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .relative.h-full.flex-col::before {
+          body[data-preview-light] .motion-instance-card:not([data-create-card]) > .relative::before,
+          body[data-preview-light] .motion-instance-card:not([data-create-card]) > .relative::after,
+          body[data-preview-light] .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before,
+          body[data-preview-light] .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
+            --sc-cover-day: 1;
+          }
+
+          .motion-instance-card:not([data-create-card]) > .relative::before,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before {
             opacity: 1;
-            transition: opacity 460ms var(--card-fade-ease);
-            background: linear-gradient(
+            --sc-cover-dark-alpha: calc(var(--sf-grad-bc, 0.55) * var(--sc-cover-night));
+            --sc-cover-light-alpha: calc(var(--sf-lg-bc, 0.92) * var(--sc-cover-day));
+            --sc-cover-dark-mask: linear-gradient(
               to top,
-              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sf-grad-bc, 0.55)) 0%,
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sf-grad-bc, 0.55) * 0.51)) calc(var(--sf-grad-hc, 68%) * 0.56),
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sf-grad-bc, 0.55) * 0.11)) var(--sf-grad-hc, 68%),
+              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sc-cover-dark-alpha)) 0%,
+              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.51)) calc(var(--sf-grad-hc, 68%) * 0.56),
+              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.11)) var(--sf-grad-hc, 68%),
               transparent 100%
             );
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative::after,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .relative.h-full.flex-col::after {
+          .motion-instance-card:not([data-create-card]) > .relative::after,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
             opacity: 0;
-            transition: opacity 460ms var(--card-fade-ease);
-            background: linear-gradient(
+            --sc-cover-dark-alpha: calc(0.88 * var(--sc-cover-night));
+            --sc-cover-light-alpha: calc(0.95 * var(--sc-cover-day));
+            --sc-cover-dark-mask: linear-gradient(
               to top,
-              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sf-grad-be, 0.72)) 0%,
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sf-grad-be, 0.72) * 0.62)) calc(var(--sf-grad-he, 85%) * 0.65),
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sf-grad-be, 0.72) * 0.17)) var(--sf-grad-he, 85%),
-              transparent 100%
+              rgba(var(--sf-grad-rgb, 26 14 22) / var(--sc-cover-dark-alpha)) 0%,
+              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.90)) 46%,
+              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.64)) 76%,
+              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.38)) 100%
             );
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative > *,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .relative.h-full.flex-col > * {
+          .motion-instance-card:not([data-create-card]) > .relative > *,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col > * {
             position: relative;
             z-index: 1;
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]).is-expanded > .relative::before,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]).is-expanded .relative.h-full.flex-col::before {
+          .motion-instance-card:not([data-create-card]).is-expanded > .relative::before,
+          .motion-instance-card:not([data-create-card]).is-expanded .relative.h-full.flex-col::before {
             opacity: 0;
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]).is-expanded > .relative::after,
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]).is-expanded .relative.h-full.flex-col::after {
+          .motion-instance-card:not([data-create-card]).is-expanded > .relative::after,
+          .motion-instance-card:not([data-create-card]).is-expanded .relative.h-full.flex-col::after {
             opacity: 1;
           }
 
-          /* 浅色模式沿用独立浅色参数，只替换两张遮罩层的填充。 */
-          body[data-preview-light] .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative::before,
-          body[data-preview-light] .motion-instance-card[data-card-index]:not([data-card-index="0"]) .relative.h-full.flex-col::before {
-            background: linear-gradient(
+          .motion-instance-card:not([data-create-card]) > .relative::before,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before {
+            background: var(--sc-cover-dark-mask), linear-gradient(
               to top,
-              rgba(var(--sf-lg-rgb, 244 240 237) / var(--sf-lg-bc, 0.92)) 0%,
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-bc, 0.92) * 0.85)) calc(var(--sf-lg-hc, 75%) * 0.6),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-bc, 0.92) * 0.33)) var(--sf-lg-hc, 75%),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-bc, 0.92) * 0.09)) calc(var(--sf-lg-hc, 75%) * 1.22),
+              rgba(var(--sf-lg-rgb, 244 240 237) / var(--sc-cover-light-alpha)) 0%,
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.85)) calc(var(--sf-lg-hc, 75%) * 0.6),
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.33)) var(--sf-lg-hc, 75%),
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.09)) calc(var(--sf-lg-hc, 75%) * 1.22),
               transparent 100%
             );
           }
 
-          body[data-preview-light] .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative::after,
-          body[data-preview-light] .motion-instance-card[data-card-index]:not([data-card-index="0"]) .relative.h-full.flex-col::after {
-            background: linear-gradient(
+          .motion-instance-card:not([data-create-card]) > .relative::after,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
+            background: var(--sc-cover-dark-mask), linear-gradient(
               to top,
-              rgba(var(--sf-lg-rgb, 244 240 237) / var(--sf-lg-be, 0.96)) 0%,
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-be, 0.96) * 0.92)) calc(var(--sf-lg-he, 82%) * 0.67),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-be, 0.96) * 0.47)) var(--sf-lg-he, 82%),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-be, 0.96) * 0.16)) calc(var(--sf-lg-he, 82%) * 1.16),
-              transparent 100%
+              rgba(var(--sf-lg-rgb, 244 240 237) / var(--sc-cover-light-alpha)) 0%,
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.92)) 48%,
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.65)) 78%,
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.38)) 100%
             );
           }
 
           /* System focus transition：旧信息先退场，标题与详情沿同一条缓入曲线交接。
              不拆字、不弹跳，也不使用前段过快、看似瞬切的减速曲线。 */
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .preview-card-subtitle {
+          .motion-instance-card:not([data-create-card]) .preview-card-subtitle {
             align-self: flex-start;
             width: fit-content;
             max-width: 100%;
@@ -1424,7 +1425,7 @@
               filter 260ms var(--card-fade-ease) 90ms !important;
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]).is-expanded .preview-card-subtitle {
+          .motion-instance-card:not([data-create-card]).is-expanded .preview-card-subtitle {
             opacity: 1;
             filter: brightness(1.06);
             transform: translate3d(0, var(--card-title-lift), 0) scale(1.07);
@@ -1434,7 +1435,7 @@
               filter 300ms var(--card-fade-ease) !important;
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .preview-card-status {
+          .motion-instance-card:not([data-create-card]) .preview-card-status {
             opacity: 1;
             transform: translate3d(0, 0, 0);
             transform-origin: left center;
@@ -1444,7 +1445,7 @@
               transform 320ms var(--card-focus-ease) 90ms !important;
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]).is-expanded .preview-card-status {
+          .motion-instance-card:not([data-create-card]).is-expanded .preview-card-status {
             opacity: 0;
             transform: translate3d(0, -8px, 0);
             transition:
@@ -1452,61 +1453,33 @@
               transform 260ms var(--card-focus-ease) !important;
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .motion-accordion {
+          .motion-instance-card:not([data-create-card]) .motion-accordion {
             position: absolute !important;
             left: 14px;
             right: 14px;
             bottom: 14px;
             display: block !important;
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-            transform: translate3d(0, 18px, 0) !important;
-            transform-origin: bottom center;
-            will-change: opacity, transform;
-            transition:
-              opacity 240ms var(--card-fade-ease),
-              transform 300ms var(--card-focus-ease),
-              visibility 0s linear 300ms !important;
           }
 
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .motion-accordion.is-open {
-            opacity: 1;
-            visibility: visible;
-            pointer-events: auto;
-            transform: translate3d(0, 0, 0) !important;
-            transition:
-              opacity 360ms var(--card-fade-ease) 100ms,
-              transform 430ms var(--card-focus-ease) 75ms,
-              visibility 0s linear 0s !important;
-          }
-
-          .motion-instance-card[data-card-index]:not([data-card-index="0"]) .motion-accordion-inner {
-            min-height: 0;
+          .motion-instance-card:not([data-create-card]) .motion-accordion-inner {
             overflow: visible;
-            opacity: 1 !important;
-            transform: none !important;
-            filter: none !important;
-            transition: none !important;
-            -webkit-mask-image: none !important;
-            mask-image: none !important;
           }
 
           @media (prefers-reduced-motion: reduce) {
-            .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative::before,
-            .motion-instance-card[data-card-index]:not([data-card-index="0"]) > .relative::after,
-            .motion-instance-card[data-card-index]:not([data-card-index="0"]) .preview-card-subtitle,
-            .motion-instance-card[data-card-index]:not([data-card-index="0"]) .preview-card-status,
-            .motion-instance-card[data-card-index]:not([data-card-index="0"]) .motion-accordion,
-            .motion-instance-card[data-card-index]:not([data-card-index="0"]) .motion-accordion-inner {
+            .motion-instance-card:not([data-create-card]) > .relative::before,
+            .motion-instance-card:not([data-create-card]) > .relative::after,
+            .motion-instance-card:not([data-create-card]) .preview-card-subtitle,
+            .motion-instance-card:not([data-create-card]) .preview-card-status,
+            .motion-instance-card:not([data-create-card]) .motion-accordion,
+            .motion-instance-card:not([data-create-card]) .motion-accordion-inner {
               transition: none !important;
             }
 
-            .motion-instance-card[data-card-index]:not([data-card-index="0"]).is-expanded .preview-card-subtitle {
+            .motion-instance-card:not([data-create-card]).is-expanded .preview-card-subtitle {
               transform: translate3d(0, var(--card-title-lift), 0);
             }
 
-            .motion-instance-card[data-card-index]:not([data-card-index="0"]).is-expanded .preview-card-status {
+            .motion-instance-card:not([data-create-card]).is-expanded .preview-card-status {
               transform: none;
             }
           }
@@ -1522,10 +1495,9 @@
 
           .motion-instance-card img {
             display: block;
-            width: 100% !important;
-            height: 100% !important;
             opacity: var(--sf-img-op, 1) !important;
-            filter: brightness(var(--sf-img-bri, 1)) saturate(var(--sf-img-sat, 1)) blur(var(--sf-img-blur, 0px)) !important;
+            filter: var(--sf-img-filter, none) !important;
+            transform: none !important;
           }
 
           /* 压掉源样式遗留的卡片伪元素盖层，保持背景通透
@@ -1535,8 +1507,8 @@
           }
 
           /* 修复：源码收起态 .motion-accordion-inner 自带 filter: blur(3px)，
-             卡片内部内容发虚且面板任何滑块都关不掉它，强制清除 */
-          .motion-accordion-inner {
+             仅卡片内部收起态需保持清晰，不得误伤背景设置“界面缩放”等手风琴溶解过渡 */
+          .motion-instance-card:not([data-create-card]) .motion-accordion-inner {
             filter: none !important;
           }
 
@@ -1574,12 +1546,11 @@
             }
           }
 
-          /* 8 — 卡片轮播左右两侧渐进模糊：复刻 GradualBlur 组件配方。
-             5 层遮罩带 + 递增 backdrop-filter 叠加，
-             越靠近屏幕边缘模糊越强，卡片滑出时被渐进虚化而非硬切。 */
+          /* 8 — 卡片轮播左右两侧渐进模糊：宽域四层无平台累计光学虚化，
+             全程连续过渡至屏幕边缘，消除遮罩分界线与灰阶条带。 */
           .preview-edge-blur {
             position: fixed;
-            width: clamp(30px, 8vw, 36px);
+            width: clamp(54px, 13.5vw, 172px);
             pointer-events: none;
             z-index: 28;
           }
@@ -1589,26 +1560,36 @@
             inset: 0;
           }
 
-          /* 9 — 壁纸添加/移除动效。
-             添加 = 挂载后整层淡入（含磨砂遮罩）；
-             移除 = React 卸载时克隆一份同材质节点淡出。
-             出场刻意比入场慢：2200ms 长淡出，曲线 cubic-bezier(0.33,1,0.68,1)
-             ——前段缓、末段收，观感"慢慢化开"而非"快速消失"。 */
-          [data-preview-wallpaper] {
-            animation: preview-wallpaper-in 1000ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          /* 管理菜单左侧卡片跟创建实例卡同一套雾面和边缘光。
+             不画 1px 内描边：zoom 后会被拉成细线。也不外扩投影，避免圆角外裁出深色断层。 */
+          .manage-panel-surface aside .motion-instance-card,
+          .manage-panel-surface aside .motion-instance-card:hover,
+          body[data-preview-light] .manage-panel-surface aside .motion-instance-card,
+          body[data-preview-light] .manage-panel-surface aside .motion-instance-card:hover,
+          body[data-preview-dark-mode] .manage-panel-surface aside .motion-instance-card,
+          body[data-preview-dark-mode] .manage-panel-surface aside .motion-instance-card:hover {
+            background-color: rgba(var(--sf-fog-rgb, 249 255 249) / var(--sf-fog, 0.02)) !important;
+            -webkit-backdrop-filter: blur(var(--sf-blur, 1px)) saturate(var(--sf-sat, 1.36)) !important;
+            backdrop-filter: blur(var(--sf-blur, 1px)) saturate(var(--sf-sat, 1.36)) !important;
+            box-shadow:
+              inset 0 0 var(--sf-glow1-spread, 23px) 0 rgba(var(--sf-glow1-rgb, 36 18 76) / var(--sf-glow1, 0.03)),
+              inset 0 0 var(--sf-glow2-spread, 53px) 0 rgba(var(--sf-glow2-rgb, 91 79 118) / var(--sf-glow2, 0.14)) !important;
           }
 
-          [data-preview-wallpaper].preview-wallpaper-out {
-            animation: preview-wallpaper-out 2200ms cubic-bezier(0.33, 1, 0.68, 1) both;
-            pointer-events: none;
+          .manage-panel-surface aside .motion-instance-card::after,
+          body[data-preview-light] .manage-panel-surface aside .motion-instance-card::after,
+          body[data-preview-dark-mode] .manage-panel-surface aside .motion-instance-card::after {
+            background: transparent !important;
           }
 
-          @keyframes preview-wallpaper-in {
-            from { opacity: 0; }
-          }
-
-          @keyframes preview-wallpaper-out {
-            to { opacity: 0; }
+          body[data-preview-light] .manage-panel-surface.is-light aside .motion-instance-card,
+          body[data-preview-light] .manage-panel-surface.is-light aside .motion-instance-card:hover,
+          .manage-panel-surface.is-light aside .motion-instance-card,
+          .manage-panel-surface.is-light aside .motion-instance-card:hover {
+            background-color: rgba(var(--sf-fog-rgb, 171 168 169) / var(--sf-fog, 0.02)) !important;
+            box-shadow:
+              inset 0 0 var(--sf-glow1-spread, 41px) 0 rgba(var(--sf-glow1-rgb, 255 255 255) / var(--sf-glow1, 0.48)),
+              inset 0 0 var(--sf-glow2-spread, 81px) 0 rgba(var(--sf-glow2-rgb, 255 255 255) / var(--sf-glow2, 0.27)) !important;
           }
 
         `;
@@ -1616,18 +1597,32 @@
         const textNodesMatching = (node, value) =>
           Array.from(node.querySelectorAll("span")).filter((item) => item.textContent.trim() === value);
 
-        const setWallpaperBlur = (doc, value) => {
-          wallpaperBlur = Number(value);
-          doc.documentElement.style.setProperty("--preview-wallpaper-blur", `${wallpaperBlur}px`);
+        const setWallpaperBlur = (doc, value, visualT) => {
+          const min = 0;
+          const max = 16;
+          const numeric = Math.min(max, Math.max(min, Number(value)));
+          const t = visualT == null
+            ? (max === min ? 0 : (numeric - min) / (max - min))
+            : Math.min(1, Math.max(0, Number(visualT)));
+          const shown = min + t * (max - min);
+          wallpaperBlur = shown;
+          doc.documentElement.style.setProperty("--preview-wallpaper-blur", `${shown}px`);
           const output = doc.querySelector(".preview-wallpaper-blur-control output");
-          if (output) output.value = `${wallpaperBlur} px`;
-          const slider = doc.querySelector(".preview-blur-slider");
-          if (slider) {
-            const min = Number(slider.min) || 0;
-            const max = Number(slider.max) || 16;
-            const pct = ((wallpaperBlur - min) / (max - min)) * 100;
-            slider.style.setProperty("--pct", `${pct}%`);
+          if (output) output.value = formatBlur(shown);
+          const field = doc.querySelector(".preview-blur-field");
+          const slider = field?.querySelector(".preview-blur-slider");
+          if (field) {
+            field.style.setProperty("--blur-t", String(t));
+            field.setAttribute("aria-valuenow", String(Math.round(shown * 10) / 10));
+            field.setAttribute("aria-valuetext", formatBlur(shown));
+            field.querySelectorAll(".preview-blur-dot").forEach((dot) => dot.remove());
           }
+          if (slider) slider.value = String(shown);
+        };
+
+        const formatBlur = (value) => {
+          const rounded = Math.round(Number(value) * 10) / 10;
+          return `${Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)} px`;
         };
 
         const getBackgroundPanel = (doc) =>
@@ -1635,58 +1630,20 @@
             node.textContent.includes("背景设置")
           );
 
-        let wallpaperStyleDoc = null;
-        let wallpaperStyleNode = null;
-        let wallpaperStyleObserver = null;
-        const installWallpaperStyleObserver = (doc, wallpaper) => {
-          if (wallpaperStyleDoc === doc && wallpaperStyleNode === wallpaper) return;
-          if (wallpaperStyleObserver) wallpaperStyleObserver.disconnect();
-          wallpaperStyleDoc = doc;
-          wallpaperStyleNode = wallpaper;
-          wallpaperStyleObserver = null;
-          const view = doc && doc.defaultView;
-          if (!view || !wallpaper || typeof view.MutationObserver !== "function") return;
-          wallpaperStyleObserver = new view.MutationObserver(() => {
-            const root = doc.querySelector("#root > div");
-            if (root) markWallpaper(doc, root);
-          });
-          wallpaperStyleObserver.observe(wallpaper, {
-            attributes: true,
-            attributeFilter: ["style"],
-          });
-        };
-
-        const markWallpaper = (doc, root) => {
-          const wallpaper = Array.from(root.querySelectorAll("div.fixed.inset-0.z-0")).find(
-            (node) => node.style.backgroundImage
-          );
-          if (!wallpaper) {
-            installWallpaperStyleObserver(doc, null);
-            return null;
-          }
-
-          wallpaper.setAttribute("data-preview-wallpaper", "");
-          if (wallpaper.style.getPropertyValue("--preview-wallpaper-image") !== wallpaper.style.backgroundImage) {
-            wallpaper.style.setProperty("--preview-wallpaper-image", wallpaper.style.backgroundImage);
-          }
-          installWallpaperStyleObserver(doc, wallpaper);
-          return wallpaper;
-        };
-
         const addWallpaperBlurControl = (doc, wallpaper) => {
           const panel = getBackgroundPanel(doc);
           if (!panel) return;
 
-          panel.setAttribute("data-preview-bg-panel", "");
+          if (!panel.hasAttribute("data-preview-bg-panel")) panel.setAttribute("data-preview-bg-panel", "");
 
           const importBtn = Array.from(panel.querySelectorAll("button")).find((node) => {
             const title = node.querySelector("div > div");
             return title && (title.textContent === "导入本地图片" || title.textContent === "已导入壁纸");
           });
           if (importBtn) {
-            importBtn.setAttribute("data-preview-wallpaper-import", "");
-            if (wallpaper) importBtn.setAttribute("data-preview-has-wallpaper", "");
-            else importBtn.removeAttribute("data-preview-has-wallpaper");
+            if (!importBtn.hasAttribute("data-preview-wallpaper-import")) importBtn.setAttribute("data-preview-wallpaper-import", "");
+            if (wallpaper && !importBtn.hasAttribute("data-preview-has-wallpaper")) importBtn.setAttribute("data-preview-has-wallpaper", "");
+            else if (!wallpaper && importBtn.hasAttribute("data-preview-has-wallpaper")) importBtn.removeAttribute("data-preview-has-wallpaper");
           }
 
           const existing = panel.querySelector(".preview-wallpaper-blur-control");
@@ -1699,8 +1656,9 @@
           const wallpaperGroup = wallpaperLabel?.parentElement;
           if (!wallpaperGroup) return;
           if (existing) {
-            if (wallpaperGroup.nextElementSibling !== existing) wallpaperGroup.after(existing);
-            return;
+            if (!existing.querySelector(".preview-blur-fill")) existing.remove();
+            else if (wallpaperGroup.nextElementSibling !== existing) wallpaperGroup.after(existing);
+            if (existing.isConnected) return;
           }
 
           const isLight = !!doc.body.dataset.previewLight;
@@ -1718,68 +1676,98 @@
           output.value = `${wallpaperBlur} px`;
           label.append(title, output);
 
+          const field = doc.createElement("div");
+          field.className = "preview-blur-field";
+          const track = doc.createElement("div");
+          track.className = "preview-blur-track";
+          track.setAttribute("aria-hidden", "true");
+          const fill = doc.createElement("span");
+          fill.className = "preview-blur-fill";
+          track.append(fill);
+          const blurMin = 0;
+          const blurMax = 16;
+          const knob = doc.createElement("span");
+          knob.className = "preview-blur-knob";
+          track.append(knob);
+
           const input = doc.createElement("input");
           input.className = "preview-blur-slider";
           input.type = "range";
-          input.min = "0";
-          input.max = "16";
-          input.step = "1";
+          input.min = String(blurMin);
+          input.max = String(blurMax);
+          input.step = "any";
           input.value = String(wallpaperBlur);
           input.setAttribute("aria-label", "壁纸磨砂强度");
-          input.addEventListener("input", () => setWallpaperBlur(doc, input.value));
+          input.tabIndex = -1;
 
-          control.append(label, input);
+          const valueFromPointer = (event) => {
+            const rect = track.getBoundingClientRect();
+            const inset = (rect.height || 22) / 2;
+            const span = Math.max(1, rect.width - inset * 2);
+            const x = Math.min(rect.width - inset, Math.max(inset, event.clientX - rect.left));
+            const ratio = (x - inset) / span;
+            return { t: ratio, value: blurMin + ratio * (blurMax - blurMin) };
+          };
+
+          field.tabIndex = 0;
+          field.setAttribute("role", "slider");
+          field.setAttribute("aria-label", "壁纸磨砂强度");
+          field.setAttribute("aria-valuemin", String(blurMin));
+          field.setAttribute("aria-valuemax", String(blurMax));
+          field.setAttribute("aria-orientation", "horizontal");
+          field.addEventListener("pointerdown", (event) => {
+            if (event.button != null && event.button !== 0) return;
+            event.preventDefault();
+            field.setPointerCapture(event.pointerId);
+            field.classList.add("is-dragging");
+            const apply = (pointerEvent) => {
+              const next = valueFromPointer(pointerEvent);
+              setWallpaperBlur(doc, next.value, next.t);
+            };
+            const end = (pointerEvent) => {
+              if (field.hasPointerCapture?.(pointerEvent.pointerId)) {
+                field.releasePointerCapture(pointerEvent.pointerId);
+              }
+              field.classList.remove("is-dragging");
+              const next = valueFromPointer(pointerEvent);
+              setWallpaperBlur(doc, next.value, next.t);
+              field.removeEventListener("pointermove", apply);
+              field.removeEventListener("pointerup", end);
+              field.removeEventListener("pointercancel", end);
+            };
+            apply(event);
+            field.addEventListener("pointermove", apply);
+            field.addEventListener("pointerup", end);
+            field.addEventListener("pointercancel", end);
+          });
+          field.addEventListener("keydown", (event) => {
+            const current = Number(input.value);
+            let next = null;
+            if (event.key === "ArrowRight" || event.key === "ArrowUp") next = Math.round(current) + 1;
+            else if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = Math.round(current) - 1;
+            else if (event.key === "Home") next = blurMin;
+            else if (event.key === "End") next = blurMax;
+            if (next == null) return;
+            event.preventDefault();
+            setWallpaperBlur(doc, Math.min(blurMax, Math.max(blurMin, next)));
+          });
+
+          field.append(track, input);
+          control.append(label, field);
           wallpaperGroup.after(control);
           setWallpaperBlur(doc, wallpaperBlur);
         };
 
-        let previewThemeToneDoc = null;
-        let previewThemeTone = null;
-        const playThemeWash = (doc, tone) => {
-          const view = doc.defaultView;
-          if (!doc.body || !view || view.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-          let wash = doc.getElementById("preview-theme-wash");
-          if (!wash) {
-            wash = doc.createElement("div");
-            wash.id = "preview-theme-wash";
-            wash.className = "preview-theme-wash";
-            wash.setAttribute("aria-hidden", "true");
-            doc.body.appendChild(wash);
-          }
-
-          if (typeof wash.getAnimations === "function") {
-            wash.getAnimations().forEach((animation) => animation.cancel());
-          }
-          if (typeof wash.animate !== "function") return;
-          wash.style.backgroundColor = tone === "light" ? "#f0ece8" : "#1a1625";
-          wash.animate(
-            [{ opacity: 0.12 }, { opacity: 0 }],
-            {
-              duration: 220,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-            },
-          );
-        };
-
         const syncLightMode = (doc, root) => {
-          const isLight = root.classList.contains("bg-[#f0ece8]");
-          const nextTone = isLight ? "light" : "dark";
-          const toneChanged =
-            previewThemeToneDoc === doc &&
-            previewThemeTone !== null &&
-            previewThemeTone !== nextTone;
-          previewThemeToneDoc = doc;
-          previewThemeTone = nextTone;
+          const mode = root.dataset.themeMode || root.dataset.themeTone;
+          const isLight = mode === "light";
 
-          if (isLight) doc.body.dataset.previewLight = "true";
-          else delete doc.body.dataset.previewLight;
+          if (isLight && doc.body.dataset.previewLight !== "true") doc.body.dataset.previewLight = "true";
+          else if (!isLight && doc.body.hasAttribute("data-preview-light")) delete doc.body.dataset.previewLight;
 
-          // 黑夜模式 = 深底且无动态光效容器（动态模式才有 ambient-glow-container）
-          const isDynamic = !!doc.querySelector(".ambient-glow-container");
-          const isDarkNight = !isLight && !isDynamic;
-          if (isDarkNight) doc.body.dataset.previewDarkMode = "true";
-          else delete doc.body.dataset.previewDarkMode;
+          const isDarkNight = mode === "dark";
+          if (isDarkNight && doc.body.dataset.previewDarkMode !== "true") doc.body.dataset.previewDarkMode = "true";
+          else if (!isDarkNight && doc.body.hasAttribute("data-preview-dark-mode")) delete doc.body.dataset.previewDarkMode;
 
           const control = doc.querySelector(".preview-wallpaper-blur-control");
           if (control) {
@@ -1792,43 +1780,46 @@
             if (output && output.className !== outputClass) output.className = outputClass;
           }
 
-          if (toneChanged) playThemeWash(doc, nextTone);
         };
 
-        // —— 卡片左右两侧渐进模糊：严格复刻 GradualBlur 组件的层叠配方 ——
-        // 7 层 div，每层一条渐变遮罩带 + 递增 backdrop-filter，
-        // 遮罩带从边缘向内阶梯排布，叠加出“越靠边越糊”的连续渐变。
-        const EDGE_BLUR_DIVS = 7;
-        const EDGE_BLUR_STRENGTH = 1.2;
+        // —— 卡片左右两侧渐进模糊 ——
+        // 4 层全跨度顺滑渐进层：全部从各自的起模糊点延续至 100% 屏幕边缘，
+        // 中途不设任何硬停平台，避免 Skia 离屏叠加在浅色表面产生竖向条纹或边界感。
+        const EDGE_BLUR_LAYERS = [
+          { start: 0, blur: 1.4 },
+          { start: 22, blur: 3.2 },
+          { start: 46, blur: 6.0 },
+          { start: 68, blur: 9.5 },
+        ];
 
         const buildEdgeBlurDivs = (doc, position) => {
           const direction = position === "left" ? "to left" : "to right";
-          const increment = 100 / EDGE_BLUR_DIVS;
-          const divs = [];
-          for (let i = 1; i <= EDGE_BLUR_DIVS; i++) {
-            const progress = i / EDGE_BLUR_DIVS;
-            const blur = 0.0625 * (progress * EDGE_BLUR_DIVS + 1) * EDGE_BLUR_STRENGTH;
-            const p1 = Math.round((increment * i - increment) * 10) / 10;
-            const p2 = Math.round(increment * i * 10) / 10;
-            const p3 = Math.round((increment * i + increment) * 10) / 10;
-            const p4 = Math.round((increment * i + increment * 2) * 10) / 10;
-            let gradient = `transparent ${p1}%, black ${p2}%`;
-            if (p3 <= 100) gradient += `, black ${p3}%`;
-            if (p4 <= 100) gradient += `, transparent ${p4}%`;
+          return EDGE_BLUR_LAYERS.map(({ start, blur }) => {
+            const span = 100 - start;
+            const p = (t) => +(start + span * t).toFixed(1);
+            const gradient =
+              `transparent ${start}%,` +
+              `rgba(0,0,0,0.025) ${p(0.16)}%,` +
+              `rgba(0,0,0,0.11) ${p(0.34)}%,` +
+              `rgba(0,0,0,0.29) ${p(0.52)}%,` +
+              `rgba(0,0,0,0.56) ${p(0.70)}%,` +
+              `rgba(0,0,0,0.84) ${p(0.86)}%,` +
+              `#000 100%`;
             const div = doc.createElement("div");
             div.style.cssText =
               `-webkit-mask-image:linear-gradient(${direction},${gradient});` +
               `mask-image:linear-gradient(${direction},${gradient});` +
-              `-webkit-backdrop-filter:blur(${blur.toFixed(3)}rem);` +
-              `backdrop-filter:blur(${blur.toFixed(3)}rem);`;
-            divs.push(div);
-          }
-          return divs;
+              `-webkit-backdrop-filter:blur(${blur}px);` +
+              `backdrop-filter:blur(${blur}px);`;
+            return div;
+          });
         };
 
         const ensureEdgeBlurs = (doc) => {
           const carousel = doc.querySelector(".carousel-scrollbar-hidden");
           const rect = carousel ? carousel.getBoundingClientRect() : null;
+          const topPx = rect ? `${Math.round(rect.top)}px` : "";
+          const heightPx = rect ? `${Math.round(rect.height)}px` : "";
           for (const side of ["left", "right"]) {
             const id = `preview-edge-blur-${side}`;
             const strip = doc.getElementById(id);
@@ -1845,8 +1836,14 @@
               for (const div of buildEdgeBlurDivs(doc, side)) node.appendChild(div);
               doc.body.appendChild(node);
             }
-            node.style.top = `${Math.round(rect.top)}px`;
-            node.style.height = `${Math.round(rect.height)}px`;
+            if (node.__lastTop !== topPx) {
+              node.__lastTop = topPx;
+              node.style.top = topPx;
+            }
+            if (node.__lastHeight !== heightPx) {
+              node.__lastHeight = heightPx;
+              node.style.height = heightPx;
+            }
           }
         };
 
@@ -1892,7 +1889,7 @@
             if (!d || !d.body) return;
             const root = d.querySelector("#root > div");
             if (root) {
-              addWallpaperBlurControl(d, markWallpaper(d, root));
+              addWallpaperBlurControl(d, root.querySelector(":scope > [data-preview-wallpaper]"));
               installEdgeBlurScrollSync(d);
               ensureCardNoise(d);
               ensureCardRevealStructure(d);
@@ -1911,18 +1908,6 @@
             sfHeavyRaf = 0;
             runHeavy(sfHeavyDoc);
           });
-        };
-
-        // —— 壁纸移除动效：React 卸载壁纸节点时克隆一份淡出。
-        // 克隆保留 data-preview-wallpaper 属性，::before 磨砂层与 ::after 遮罩随整层一起淡出。
-        const fadeOutWallpaper = (doc, node) => {
-          const previous = doc.getElementById("preview-wallpaper-fade-out");
-          if (previous) previous.remove();
-          const clone = node.cloneNode(false);
-          clone.id = "preview-wallpaper-fade-out";
-          clone.classList.add("preview-wallpaper-out");
-          doc.body.appendChild(clone);
-          setTimeout(() => { if (clone.isConnected) clone.remove(); }, 2300);
         };
 
         // —— 噪点层注入：v6 参数（强度 3%），幂等重建。
@@ -1953,8 +1938,9 @@
 
         const ensureCardRevealStructure = (doc) => {
           const cards = doc.querySelectorAll(
-            '.motion-instance-card[data-card-index]:not([data-card-index="0"])'
+            '.motion-instance-card:not([data-create-card])'
           );
+          const pendingWrites = [];
           cards.forEach((card) => {
             const content = Array.from(card.children).find((node) =>
               node.classList &&
@@ -1970,15 +1956,7 @@
             if (!accordion || accordionIndex < 2) return;
 
             const subtitle = contentChildren[accordionIndex - 2];
-            if (!subtitle.classList.contains('preview-card-subtitle')) {
-              subtitle.classList.add('preview-card-subtitle');
-            }
-            const status = contentChildren[accordionIndex - 1];
-            if (!status.classList.contains('preview-card-status')) {
-              status.classList.add('preview-card-status');
-            }
-
-            const detailList = accordion.querySelector('.motion-accordion-inner > div');
+            const detailList = accordion.querySelector('.instance-card-drawer__details');
             if (!detailList) return;
 
             const detailHeight = Math.ceil(detailList.scrollHeight || 0);
@@ -1987,16 +1965,19 @@
             const rawTitleLift = detailTop - 8 - expandedTitleHeight - subtitle.offsetTop;
             const titleLift = Math.max(-96, Math.min(-60, Math.round(rawTitleLift)));
             const titleLiftValue = `${titleLift}px`;
+            pendingWrites.push({ content, accordion, titleLiftValue });
+          });
+
+          for (const { content, accordion, titleLiftValue } of pendingWrites) {
             if (content.style.getPropertyValue('--card-title-lift') !== titleLiftValue) {
               content.style.setProperty('--card-title-lift', titleLiftValue);
             }
-
             if (accordion.classList.contains('is-open') && accordion.hasAttribute('inert')) {
               accordion.removeAttribute('inert');
             } else if (!accordion.classList.contains('is-open') && !accordion.hasAttribute('inert')) {
               accordion.setAttribute('inert', '');
             }
-          });
+          }
         };
 
         // —— 卡片轻微 3D 倾斜跟随鼠标（隔离架构）：
@@ -2014,7 +1995,7 @@
         };
 
         const wireCardTilt = (doc) => {
-          doc.querySelectorAll(".carousel-scrollbar-hidden > [data-card-index]").forEach((card) => {
+          doc.querySelectorAll(".carousel-scrollbar-hidden > [data-slot]:not(.flip-card)").forEach((card) => {
             if (card.dataset.cardMotionManaged !== "true") card.dataset.cardMotionManaged = "true";
           });
           if (tiltWiredDoc === doc) return;
@@ -2053,7 +2034,7 @@
             while (curr && curr.parentElement !== track) {
               curr = curr.parentElement;
             }
-            if (!curr?.hasAttribute?.("data-card-index") || curr?.classList?.contains("flip-card")) {
+            if (!curr?.hasAttribute?.("data-slot") || curr?.classList?.contains("flip-card")) {
               return null;
             }
             return { track, card: curr };
@@ -2138,6 +2119,7 @@
           };
           const pressMoving = (state) => !!state.pressMoving;
           const render = (state) => {
+            if (state.card.closest(".flip-card[data-reordering], .flip-card[data-dropping], [data-carousel-committing]")) return;
             const rawDeg = parseFloat(doc.documentElement.style.getPropertyValue("--sf-tilt-max"));
             const deg = Number.isFinite(rawDeg) ? rawDeg : TILT_MAX_DEG;
             const depth = state.depth || 0;
@@ -2296,6 +2278,7 @@
           };
 
           listen(doc, "pointerdown", (event) => {
+            if (event.target?.closest?.(".flip-card[data-reordering], [data-carousel-committing]")) return;
             pointerIds.add(event.pointerId);
             if (!event.isPrimary || event.button !== 0 || pointerIds.size > 1) {
               if (held) interruptState(held.state);
@@ -2318,6 +2301,10 @@
             if (!reduced) targetPressure(state, position);
           });
           listen(doc, "pointermove", (event) => {
+            if (event.target?.closest?.(".flip-card[data-reordering], .flip-card[data-dropping], [data-carousel-committing]")) {
+              if (held?.id === event.pointerId) interruptState(held.state);
+              return;
+            }
             if (held?.id === event.pointerId) {
               const state = held.state;
               if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > 4
@@ -2453,6 +2440,7 @@
               timer = 0;
               if (!button.isConnected || frame.contentDocument !== doc) return;
               tuningPanelConcealed = !tuningPanelConcealed;
+              if (!tuningPanelConcealed) ensureTuningPanel(doc);
               syncTuningPanelVisibility(doc);
               consumeClick = true;
               if (consumeTimer) view.clearTimeout(consumeTimer);
@@ -2488,21 +2476,19 @@
           const root = doc.querySelector("#root > div");
           if (!root || !doc.body) return;
 
-          root.setAttribute("data-preview-root", "");
+          if (!root.hasAttribute("data-preview-root")) root.setAttribute("data-preview-root", "");
           const main = root.querySelector(":scope > main");
           if (main) {
             const logo = main.querySelector(":scope > div.mb-4.text-center.select-none.cursor-pointer.group");
-            if (logo) logo.setAttribute("data-preview-logo", "");
+            if (logo && !logo.hasAttribute("data-preview-logo")) logo.setAttribute("data-preview-logo", "");
           }
 
           syncLightMode(doc, root);
           installThemeRootObserver(doc, root);
-          installThemeIntentCapture(doc);
           // 仅保留防闪标注与即时正确性步骤：
           // 主题 dataset（syncLightMode）、壁纸标注、面板/预设 tick。
           // 其余全部进 rAF 慢活（scheduleSfHeavy），切换过渡的多批渲染
           // 不再每批都做面板扫描/控件绑定/噪声层写入等重复工作。
-          markWallpaper(doc, root);
           ensureTuningPanel(doc);
           wireTuningPanelLongPress(doc);
           scheduleSfHeavy(doc);
@@ -2578,7 +2564,7 @@
         // 三种模式各自拥有独立工作区、手动保存槽和历史，任何修改只写入
         // 面板当前模式。旧版 dynamic 裸对象与三个旧槽会按模式一次性兼容读取。
         const SF_STORAGE_VERSION = 3;
-        const SF_BASELINE_REVISION = "20260904-card-reveal-v10";
+        const SF_BASELINE_REVISION = "20261103-light-neutral-v1";
         const SF_BASELINE_REVISION_KEY = "sillyclient.sfTuningPreset.baselineRevision";
         const SF_MODE_LABELS = {
           dynamic: "动态",
@@ -2690,7 +2676,17 @@
           for (const mode of SF_MODE_ORDER) {
             const rawDraft = readSfJson(SF_DRAFT_KEYS[mode]);
             const draftVersion = Number(rawDraft && rawDraft.version);
-            if (Number.isFinite(draftVersion) && draftVersion >= SF_STORAGE_VERSION) continue;
+            if (Number.isFinite(draftVersion) && draftVersion >= SF_STORAGE_VERSION) {
+              if (appliedRevision === "20261103-light-warm-v1" &&
+                  mode === "light" && draftVersion === SF_STORAGE_VERSION &&
+                  Array.isArray(rawDraft.values?.lgRgb) &&
+                  rawDraft.values.lgRgb.length === 3 &&
+                  rawDraft.values.lgRgb.every((channel, index) => channel === [252, 249, 241][index])) {
+                rawDraft.values.lgRgb = cloneSfValues(SF_MODE_DEFAULTS.light.lgRgb);
+                writeSfJson(SF_DRAFT_KEYS[mode], rawDraft);
+              }
+              continue;
+            }
             const slot = loadSfSlotRecord(mode);
             writeSfJson(SF_DRAFT_KEYS[mode], {
               version: SF_STORAGE_VERSION,
@@ -2708,6 +2704,32 @@
           }
         };
         migrateSfDraftsToApprovedBaseline();
+
+        // 酒红底板已否决。只把动态草稿的遮罩色和渐变色拉回基线一次，其它手调不动。
+        const SF_DYNAMIC_PLATE_KEY = "sillyclient.sfTuningPreset.dynamicPlate";
+        const clearDynamicWinePlate = () => {
+          let applied = null;
+          try {
+            applied = window.localStorage.getItem(SF_DYNAMIC_PLATE_KEY);
+          } catch (err) {
+            return;
+          }
+          if (applied === "clear-20261014") return;
+          const raw = readSfJson(SF_DRAFT_KEYS.dynamic);
+          if (raw && raw.values && typeof raw.values === "object") {
+            raw.values.coverRgb = [18, 16, 20];
+            raw.values.gradRgb = [30, 15, 24];
+            raw.updatedAt = Date.now();
+            writeSfJson(SF_DRAFT_KEYS.dynamic, raw);
+          }
+          try {
+            window.localStorage.setItem(SF_DYNAMIC_PLATE_KEY, "clear-20261014");
+          } catch (err) {
+            /* 存储不可用时仍回退到内置默认 */
+          }
+        };
+        clearDynamicWinePlate();
+
 
         const sfDraftCache = Object.create(null);
         const sfDraftSaveTimers = Object.create(null);
@@ -2872,6 +2894,10 @@
           el.style.setProperty("--sf-img-bri", String(v.imgBri / 100));
           el.style.setProperty("--sf-img-sat", String(v.imgSat / 100));
           el.style.setProperty("--sf-img-blur", v.imgBlur + "px");
+          el.style.setProperty("--sf-img-filter",
+            v.imgBri === 100 && v.imgSat === 100 && v.imgBlur === 0
+              ? "none"
+              : "brightness(" + (v.imgBri / 100) + ") saturate(" + (v.imgSat / 100) + ") blur(" + v.imgBlur + "px)");
           el.style.setProperty("--sf-cover", String(v.cover / 100));
           el.style.setProperty("--sf-grad-bc", String(v.gradBc / 100));
           el.style.setProperty("--sf-grad-be", String(v.gradBe / 100));
@@ -2892,85 +2918,16 @@
 
         // —— 主题联动：三套独立工作区固定切换，目标模式没有历史时也会
         // 使用自己的默认副本，绝不继续沿用上一模式的 vals。
-        let sfAppliedTheme = null;
-        let sfAppliedThemeDoc = null;
-        let sfPendingTheme = null;
-        let sfPendingThemeUntil = 0;
-        let sfPendingThemeDoc = null;
-        let sfPendingThemeTimer = 0;
-        let sfPendingThemeTimerView = null;
-        const clearSfPendingTheme = () => {
-          if (sfPendingThemeTimer && sfPendingThemeTimerView) {
-            sfPendingThemeTimerView.clearTimeout(sfPendingThemeTimer);
-          }
-          sfPendingTheme = null;
-          sfPendingThemeUntil = 0;
-          sfPendingThemeDoc = null;
-          sfPendingThemeTimer = 0;
-          sfPendingThemeTimerView = null;
-        };
         const sfThemeModeOf = (doc) => {
-          const b = doc.body;
-          if (!b) return null;
-          if (b.dataset.previewLight !== undefined) return "light";
-          if (b.dataset.previewDarkMode !== undefined) return "dark";
-          return "dynamic";
+          const root = doc.querySelector("#root > div");
+          const mode = root?.dataset.themeMode || root?.dataset.themeTone;
+          return SF_MODE_ORDER.includes(mode) ? mode : "dynamic";
         };
         const sfThemeTick = (doc) => {
           const panel = doc.querySelector(".preview-tuning-panel");
           if (!panel || typeof panel.__sfSwitchMode !== "function") return;
           const mode = sfThemeModeOf(doc);
-          if (!mode) return;
-          if (sfAppliedThemeDoc !== doc) {
-            sfAppliedThemeDoc = doc;
-            sfAppliedTheme = null;
-            if (sfPendingThemeDoc !== doc) clearSfPendingTheme();
-          }
-          if (sfPendingTheme && sfPendingThemeDoc === doc) {
-            if (mode === sfPendingTheme) {
-              clearSfPendingTheme();
-            } else if (Date.now() < sfPendingThemeUntil) {
-              return;
-            } else {
-              clearSfPendingTheme();
-            }
-          }
-          if (mode === sfAppliedTheme && panel.__sfMode === mode) return;
-          sfAppliedTheme = mode;
-          panel.__sfSwitchMode(mode);
-        };
-
-        let sfThemeSwitchTimer = 0;
-        const beginSfThemeSwitch = (doc, mode) => {
-          if (!SF_MODE_ORDER.includes(mode)) return;
-          const panel = doc.querySelector(".preview-tuning-panel");
-          const actualMode = sfThemeModeOf(doc);
-          if (actualMode === mode && (!panel || panel.__sfMode === mode)) return;
-          clearSfPendingTheme();
-          sfPendingTheme = mode;
-          sfPendingThemeUntil = Date.now() + 1500;
-          sfPendingThemeDoc = doc;
-          const view = doc.defaultView;
-          if (!view) return;
-          sfPendingThemeTimerView = view;
-          sfPendingThemeTimer = view.setTimeout(() => {
-            sfPendingThemeTimer = 0;
-            sfPendingThemeTimerView = null;
-            if (sfPendingThemeDoc !== doc || sfPendingTheme !== mode) return;
-            sfPendingTheme = null;
-            sfPendingThemeUntil = 0;
-            sfPendingThemeDoc = null;
-            const root = doc.querySelector("#root > div");
-            if (!root) return;
-            syncLightMode(doc, root);
-            ensureTuningPanel(doc);
-          }, 1550);
-          doc.documentElement.classList.add("preview-theme-switching");
-          if (sfThemeSwitchTimer) view.clearTimeout(sfThemeSwitchTimer);
-          sfThemeSwitchTimer = view.setTimeout(() => {
-            sfThemeSwitchTimer = 0;
-            doc.documentElement.classList.remove("preview-theme-switching");
-          }, 240);
+          if (panel.__sfMode !== mode) panel.__sfSwitchMode(mode);
         };
 
         const ensureTuningPanel = (doc) => {
@@ -2987,7 +2944,7 @@
             sfThemeTick(doc);
             return;
           }
-          if (!doc.body) return;
+          if (!doc.body || tuningPanelConcealed) return;
 
           panel = doc.createElement("div");
           panel.className = "preview-tuning-panel preview-tuning-panel--draggable";
@@ -3639,10 +3596,8 @@
         let activeObserver = null;
         let observedThemeRoot = null;
         let activeThemeObserver = null;
-        let themeIntentDoc = null;
 
-        // 白天/黑夜互切通常只改变根节点 class，不产生 childList 事件。
-        // 单独监听这一处属性，避免给整棵树开启 attributes 造成新的高频负担。
+        // 基础与暗夜的前景色相同，切换时根节点 class 可能不变。
         const installThemeRootObserver = (currentDoc, root) => {
           const view = currentDoc && currentDoc.defaultView;
           const nextRoot = root || currentDoc?.querySelector("#root > div");
@@ -3654,63 +3609,10 @@
             const liveRoot = currentDoc.querySelector("#root > div");
             if (!liveRoot) return;
             if (liveRoot !== observedThemeRoot) installThemeRootObserver(currentDoc, liveRoot);
-            if (liveRoot.classList.contains("theme-smoothing")) {
-              liveRoot.classList.remove("theme-smoothing");
-            }
             syncLightMode(currentDoc, liveRoot);
             ensureTuningPanel(currentDoc);
           });
-          activeThemeObserver.observe(nextRoot, { attributes: true, attributeFilter: ["class"] });
-        };
-
-        // 在 React 的 click 处理器之前仅记录明确目标并暂停昂贵过渡；
-        // 工作区等真实 DOM 确认模式后再同步，避免旧背景混入新预设一帧。
-        const installThemeIntentCapture = (currentDoc) => {
-          if (!currentDoc || themeIntentDoc === currentDoc) return;
-          themeIntentDoc = currentDoc;
-          currentDoc.addEventListener("click", (event) => {
-            const target = event.target && event.target.nodeType === 1 ? event.target : null;
-            const button = target && target.closest("button");
-            const menu = button && button.closest(".ios-floating-menu");
-            if (!button || !menu || !menu.textContent.includes("背景设置")) return;
-            const label = button.textContent.replace(/\s+/g, "");
-            let mode = null;
-            if (label === "基础") mode = "dynamic";
-            else if (label === "自定义") {
-              clearSfPendingTheme();
-              const view = currentDoc.defaultView;
-              if (view) {
-                currentDoc.documentElement.classList.add("preview-theme-switching");
-                if (sfThemeSwitchTimer) view.clearTimeout(sfThemeSwitchTimer);
-                sfThemeSwitchTimer = view.setTimeout(() => {
-                  sfThemeSwitchTimer = 0;
-                  currentDoc.documentElement.classList.remove("preview-theme-switching");
-                }, 240);
-              }
-              return;
-            }
-            else if (label === "暗夜") mode = "dark";
-            else if (label === "白天") mode = "light";
-            if (mode) beginSfThemeSwitch(currentDoc, mode);
-          }, true);
-        };
-
-        // 壁纸移除检测：节点可能作为整棵子树被摘除，需深入查找；
-        // 若移除后 #root 里仍有壁纸节点（含刚挂载还未打标注的），说明是 React 换图/重挂载，跳过以免飘幽灵。
-        const handleWallpaperRemovals = (mutations, currentDoc) => {
-          if (currentDoc.querySelector('#root [data-preview-wallpaper], #root div.fixed.inset-0.z-0[style*="background-image"]')) return;
-          for (const m of mutations) {
-            for (const node of m.removedNodes) {
-              if (node.nodeType !== 1 || node.id === "preview-wallpaper-fade-out") continue;
-              const target = node.matches("[data-preview-wallpaper]")
-                ? node
-                : node.querySelector("[data-preview-wallpaper]");
-              if (target) {
-                fadeOutWallpaper(currentDoc, target);
-                return;
-              }
-            }
-          }
+          activeThemeObserver.observe(nextRoot, { attributes: true, attributeFilter: ["data-theme-mode", "data-theme-tone"] });
         };
 
         const isProductMutation = (mutation) => {
@@ -3738,7 +3640,6 @@
           const mo = new view.MutationObserver((mutations) => {
             const currentDoc = frame.contentDocument;
             if (!currentDoc) return;
-            handleWallpaperRemovals(mutations, currentDoc);
             if (mutations.some(isProductMutation)) annotatePreview(currentDoc);
           });
           mo.observe(d.body, {
@@ -3780,8 +3681,6 @@
           sfHeavyRaf = 0;
           edgeBlurRaf = 0;
           edgeBlurScrollDoc = null;
-          sfThemeSwitchTimer = 0;
-          clearSfPendingTheme();
           injectPreview();
           setTimeout(injectPreview, 300);
           setTimeout(injectPreview, 1200);

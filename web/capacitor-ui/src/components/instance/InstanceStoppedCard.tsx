@@ -5,7 +5,6 @@ import type { TavernInstance } from "../../types";
 import { useFrozenCoverPlate } from "./useFrozenCoverPlate";
 import { InstanceCardDrawer } from "./InstanceCardDrawer";
 import { InstanceRenameField, type InstanceRenameState } from "./InstanceRenameField";
-import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface InstanceStoppedCardProps {
   instance: TavernInstance;
@@ -54,28 +53,6 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
 }) => {
   const coverSrc = instance.cover || "./tavern-logo.png";
   const { rootRef, plateRef, usePlate } = useFrozenCoverPlate(isReordering, coverSrc);
-  const [keepBackdrop, setKeepBackdrop] = React.useState(isExpanded);
-
-  React.useLayoutEffect(() => {
-    if (isExpanded) {
-      setKeepBackdrop(true);
-      return;
-    }
-    if (!keepBackdrop) return;
-    const drawer = rootRef.current?.querySelector(".instance-card-drawer");
-    const fade = drawer?.getAnimations?.().find(
-      animation => "transitionProperty" in animation && animation.transitionProperty === "opacity"
-    );
-    if (!fade) {
-      setKeepBackdrop(false);
-      return;
-    }
-    // Keep the sampled material under the text until it is actually invisible.
-    let current = true;
-    const release = () => { if (current) setKeepBackdrop(false); };
-    fade.finished.then(release, release);
-    return () => { current = false; };
-  }, [isExpanded, keepBackdrop, rootRef]);
 
   return (
     <div
@@ -218,7 +195,6 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
 
         {/* 鼠标点击展开的详情抽屉 */}
         <InstanceCardDrawer isOpen={isExpanded}>
-          {(isExpanded || keepBackdrop) && <SurfaceBackdrop />}
           <div className={cn("instance-card-drawer__details p-2 space-y-1", isLight ? "text-[#1a1625]" : "text-white")}>
               {[
                 ["创建时间", instance.createdAt],

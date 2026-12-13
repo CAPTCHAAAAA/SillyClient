@@ -2867,6 +2867,7 @@ function SillyClientLauncher() {
   return (
     <div
       ref={scrollRef}
+      data-platform={platformTag}
       data-theme-mode={themeMode}
       data-theme-tone={isLight ? "light" : "dark"}
       data-wallpaper-active={wallpaperActive ? "true" : undefined}
@@ -2904,23 +2905,27 @@ function SillyClientLauncher() {
       </div>
 
       {/* 动态背景光效 */}
-      <div ref={ambientRef} data-app-backdrop="ambient" aria-hidden="true" className={cn("ambient-glow-container", ambientPaused && "ambient-paused")}>
-        <div className="ambient-glow ambient-glow-1" />
-        <div className="ambient-glow ambient-glow-2" />
-        <div className="ambient-glow ambient-glow-3" />
-        <div className="ambient-glow ambient-glow-4" />
-        <div className="ambient-glow ambient-glow-5" />
-      </div>
+      {(isDynamic || !ambientPaused) && (
+        <div ref={ambientRef} data-app-backdrop="ambient" aria-hidden="true" className={cn("ambient-glow-container", ambientPaused && "ambient-paused")}>
+          <div className="ambient-glow ambient-glow-1" />
+          <div className="ambient-glow ambient-glow-2" />
+          <div className="ambient-glow ambient-glow-3" />
+          <div className="ambient-glow ambient-glow-4" />
+          <div className="ambient-glow ambient-glow-5" />
+        </div>
+      )}
 
       {/* 自定义壁纸 */}
-      <div
-        ref={wallpaperRef}
-        data-app-backdrop="image"
-        data-preview-wallpaper={customWallpaperUrl ? "" : undefined}
-        aria-hidden="true"
-        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: wallpaperUrl ? `url(${wallpaperUrl})` : undefined }}
-      />
+      {wallpaperUrl && (
+        <div
+          ref={wallpaperRef}
+          data-app-backdrop="image"
+          data-preview-wallpaper={customWallpaperUrl ? "" : undefined}
+          aria-hidden="true"
+          className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: `url(${wallpaperUrl})` }}
+        />
+      )}
 
       <input ref={wallpaperInputRef} type="file" accept="image/*" className="hidden" onChange={handleWallpaperUpload} />
 

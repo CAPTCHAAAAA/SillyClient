@@ -1,5 +1,13 @@
 # SillyClient 工作树规约：全端通用前端控制台开发 (Common Frontend)
 
+## 2026-12-14 v1.15.7 全端轻量化渲染统一与卡片展开遮罩修复
+
+实机（小米 14 / Android 16 / WebView 158 Skia OpenGL）已确认彻底消除动画期画面分块与频闪，随后将轻量化合成路径统一推广至全部四端（Main / Android / Windows / iOS）：
+- 全端移除 `<SurfaceBackdrop />` 的 `100vw×100vh` 克隆采样世界与逐帧逆向 `scale` 改写，恢复原生毛玻璃与零追帧延迟（绘制合成层从 91~105 降至 46，非动态模式光晕层 0）；
+- 全端以经典 `@keyframes`（`opacity + transform`）替代 `@starting-style` + CSS 独立 `scale:`，移除根容器 `fixed ::before` 400% 渐变带、500+ 节点通配过渡与 `@property` 主线程动画；
+- 未激活的全屏流光/壁纸层淡出后直接卸载 DOM；停止态卡片展开遮罩扩展为 `inset: -1px` 全卡贴合覆盖，详情抽屉补回高不透明度 `14px` 圆角磨砂面板。
+- 共享前端 62 项测试、Pages 同步与校验、Playwright 四端（`android` / `ios` / `windows` / `android-reduce-1.1`）回归与展开截图全部通过。
+
 ## 2026-12-13 1.15.6 三端构建与发布文案
 
 三端已同步 `8fbb7ab` 并完成构建。Android versionCode `82`、Windows `1.15.6`、iOS Build `57`。GitHub 发布正文和三端校验值见 [v1.15.6.md](release/v1.15.6.md)，开头引用段供应用内更新提示读取。本版条目已并入[版本记录](release/CHANGELOG.md)，归档包及社区公告草稿位于 `Local/artifacts/v1.15.6/`。

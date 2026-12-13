@@ -1314,13 +1314,8 @@
             background: transparent !important;
           }
 
-          /* Theme and expansion are independent: keep opacity for expansion. */
-          @property --sc-cover-day {
-            syntax: "<number>";
-            inherits: false;
-            initial-value: 0;
-          }
-
+          /* 收起/展开遮罩各自独立成固定合成层，只交叉淡入淡出；
+             inset: -1px 完整覆盖 26px 圆角内壁，杜绝高 DPR 边缘露边与上半段断层。 */
           .motion-instance-card:not([data-create-card]) > .relative::before,
           .motion-instance-card:not([data-create-card]) > .relative::after,
           .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before,
@@ -1328,14 +1323,14 @@
             content: "";
             position: absolute;
             z-index: 0;
-            inset: 0;
+            inset: -1px;
             border-radius: inherit;
             pointer-events: none;
             transform: none !important;
             will-change: opacity;
             --sc-cover-day: 0;
             --sc-cover-night: calc(1 - var(--sc-cover-day));
-            transition: opacity 460ms var(--card-fade-ease), --sc-cover-day var(--motion-switch);
+            transition: opacity 460ms var(--card-fade-ease);
           }
 
           body[data-preview-light] .motion-instance-card:not([data-create-card]) > .relative::before,
@@ -1362,14 +1357,14 @@
           .motion-instance-card:not([data-create-card]) > .relative::after,
           .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
             opacity: 0;
-            --sc-cover-dark-alpha: calc(var(--sf-grad-be, 0.72) * var(--sc-cover-night));
-            --sc-cover-light-alpha: calc(var(--sf-lg-be, 0.96) * var(--sc-cover-day));
+            --sc-cover-dark-alpha: calc(0.88 * var(--sc-cover-night));
+            --sc-cover-light-alpha: calc(0.95 * var(--sc-cover-day));
             --sc-cover-dark-mask: linear-gradient(
               to top,
-              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sc-cover-dark-alpha)) 0%,
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.62)) calc(var(--sf-grad-he, 85%) * 0.65),
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.17)) var(--sf-grad-he, 85%),
-              transparent 100%
+              rgba(var(--sf-grad-rgb, 26 14 22) / var(--sc-cover-dark-alpha)) 0%,
+              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.90)) 46%,
+              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.64)) 76%,
+              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.38)) 100%
             );
           }
 
@@ -1406,10 +1401,9 @@
             background: var(--sc-cover-dark-mask), linear-gradient(
               to top,
               rgba(var(--sf-lg-rgb, 244 240 237) / var(--sc-cover-light-alpha)) 0%,
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.92)) calc(var(--sf-lg-he, 82%) * 0.67),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.47)) var(--sf-lg-he, 82%),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.16)) calc(var(--sf-lg-he, 82%) * 1.16),
-              transparent 100%
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.92)) 48%,
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.65)) 78%,
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.38)) 100%
             );
           }
 

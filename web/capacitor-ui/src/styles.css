@@ -248,6 +248,7 @@ body::-webkit-scrollbar,
 
 /* 深酒红屏保流光 - 基于 #6a112e 色系 */
 /* 色板: #6a112e(主), #8b1a3a(亮), #4d0c22(暗), #a32848(高光), #3d0a1b(深底) */
+/* 流光光斑采用纯二维 GPU 合成，避免叶子节点无意义 3D 渲染上下文 */
 .ambient-glow {
   position: fixed;
   pointer-events: none;
@@ -257,7 +258,6 @@ body::-webkit-scrollbar,
   will-change: transform;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
-  transform-style: preserve-3d;
 }
 
 /* 流光 1 - 左上区域大光斑 */
@@ -422,65 +422,51 @@ body::-webkit-scrollbar,
   opacity: 1;
 }
 
+/* Retire inactive blur layers after the fade. A reversal keeps them visible. */
+[data-theme-mode]:not([data-wallpaper-active]) > [data-app-backdrop="image"],
+[data-theme-mode]:not([data-theme-mode="dynamic"]) > [data-app-backdrop="ambient"],
+[data-plate-mode]:not([data-plate-mode="wall"]) .cover-frozen-plate__wall,
+[data-plate-mode]:not([data-plate-mode="ambient"]) .cover-frozen-plate__ambient {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  /* Slide one pre-painted color ramp across each viewport-aligned plane.
-     At either end the entire visible region is exactly the original color. */
-  @supports (background: linear-gradient(90deg in oklch, black, white)) {
-    [data-theme-mode]::before,
-    .cover-frozen-plate__world::before {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 400%;
-      pointer-events: none;
-      background: linear-gradient(90deg in oklch,
-        rgb(var(--app-light-surface-rgb)) 25%,
-        #1a1625 75%);
-      transform: translate3d(-75%, 0, 0);
-      transition: transform var(--motion-switch);
-    }
+  /* Drag-only frozen cover plate crossfades a viewport-sized light surface on
+     the GPU compositor (no 400%-wide composited ramp or root fixed ::before). */
+  .cover-frozen-plate__world::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: rgb(var(--app-light-surface-rgb));
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--motion-switch), visibility 0s linear var(--motion-dissolve);
+  }
 
-    [data-theme-mode]::before {
-      position: fixed;
-    }
-
-    [data-theme-mode="light"]::before,
-    [data-theme-mode="light"] .cover-frozen-plate__world::before {
-      transform: translate3d(0, 0, 0);
-    }
+  [data-theme-mode="light"] .cover-frozen-plate__world::before {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--motion-switch), visibility 0s;
   }
 
   [data-app-backdrop],
   .cover-frozen-plate__wall,
   .cover-frozen-plate__ambient {
-    transition: opacity var(--motion-switch);
+    transition: opacity var(--motion-switch), visibility 0s;
   }
 
-  .ambient-glow-container,
-  .cover-frozen-plate__ambient {
-    transform: translate3d(-3%, 2%, 0) scale(1.09);
-    transition: opacity var(--motion-switch), transform var(--motion-switch);
-  }
-
-  [data-theme-mode="dynamic"] > .ambient-glow-container,
-  [data-plate-mode="ambient"] .cover-frozen-plate__ambient {
-    transform: none;
+  [data-theme-mode]:not([data-wallpaper-active]) > [data-app-backdrop="image"],
+  [data-theme-mode]:not([data-theme-mode="dynamic"]) > [data-app-backdrop="ambient"],
+  [data-plate-mode]:not([data-plate-mode="wall"]) .cover-frozen-plate__wall,
+  [data-plate-mode]:not([data-plate-mode="ambient"]) .cover-frozen-plate__ambient {
+    transition: opacity var(--motion-switch), visibility 0s linear var(--motion-dissolve);
   }
 
   [data-theme-mode],
-  .surface-backdrop,
   .cover-frozen-plate,
-  .cover-frozen-plate__world,
-  .surface-backdrop .cover-frozen-plate__veil {
+  .cover-frozen-plate__world {
     transition: background-color var(--motion-switch), color var(--motion-switch);
-  }
-
-  [data-theme-mode] :where(.ios-floating-menu, .console-card, .motion-instance-card, .terminal-well)
-    :where(span, label, div, p, input)[class*="text-"],
-  [data-theme-mode] :where(.terminal-well, .terminal-output, .terminal-command-row, .terminal-prompt),
-  [data-theme-mode] .ios-choice-track,
-  [data-theme-mode] .preview-wallpaper-blur-control :where(output, .preview-blur-track, .preview-blur-fill, .preview-blur-knob) {
-    transition: color var(--motion-switch), background-color var(--motion-switch), box-shadow var(--motion-switch);
   }
 }
 
@@ -730,79 +716,145 @@ header span[class*="truncate"] {
   letter-spacing: 0.01em;
 }
 
-/* 独立缩放，保留居中、拖拽和菜单锚点使用的 transform / translate。 */
+/* 统一使用全端稳定 GPU @keyframes（opacity + transform）驱动浮层与遮罩进退场，
+   兼容 Chromium/Skia 与 WebKit/CoreAnimation，杜绝 @starting-style 与独立 scale 瓦片闪烁。 */
 .bg-panel-enter, .bg-panel-exit, .animate-dropdown {
   transform-origin: top center;
 }
 
-/* translate(-50%, -50%) 已把面板中心移到布局原点。 */
 .animate-clone-panel, .animate-clone-panel-exit,
 .animate-modal-dialog, .animate-modal-dialog-exit {
-  transform-origin: 0 0;
+  transform-origin: center;
 }
 
 .instance-card-menu {
   transform-origin: 50% 0;
 }
 
+@keyframes surface-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes surface-overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes surface-panel-in {
+  from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.984); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes surface-panel-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.99); }
+}
+
+@keyframes surface-center-panel-in {
+  from { opacity: 0; transform: translate3d(-50%, calc(-50% + 8px), 0) scale(0.984); }
+  to { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+}
+
+@keyframes surface-center-panel-out {
+  from { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(-50%, calc(-50% + 6px), 0) scale(0.99); }
+}
+
+@keyframes surface-manage-in {
+  from { opacity: 0; transform: scale(0.986); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes surface-manage-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.992); }
+}
+
+@keyframes surface-popover-in {
+  from { opacity: 0; transform: var(--popover-origin, translateY(-50%)) scale(0.986); }
+  to { opacity: 1; transform: var(--popover-origin, translateY(-50%)) scale(1); }
+}
+
+@keyframes surface-popover-out {
+  from { opacity: 1; transform: var(--popover-origin, translateY(-50%)) scale(1); }
+  to { opacity: 0; transform: var(--popover-origin, translateY(-50%)) scale(0.992); }
+}
+
+@keyframes surface-dropdown-up-in {
+  from { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.986); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes surface-dropdown-up-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 3px, 0) scale(0.992); }
+}
+
 .overlay-backdrop {
   backdrop-filter: blur(var(--overlay-blur, 2px));
   -webkit-backdrop-filter: blur(var(--overlay-blur, 2px));
-  transition: opacity var(--motion-present) var(--motion-present-ease);
 }
 
-.bg-panel-enter, .animate-terminal-enter, .animate-popover,
-.animate-clone-panel, .animate-manage-panel, .animate-modal-dialog,
-.animate-dropdown, .animate-dropdown-up {
-  opacity: 1;
-  scale: 1;
-  transition:
-    opacity var(--motion-present) var(--motion-present-ease),
-    scale var(--motion-present) var(--motion-present-ease);
-}
-
-/* 中途关闭时从当前透明度反向过渡，不从 1 重新开始。 */
-.overlay-backdrop.overlay-backdrop-exit,
 .bg-panel-exit, .animate-terminal-exit, .animate-popover-exit,
 .animate-clone-panel-exit, .animate-manage-panel-exit,
 .animate-modal-dialog-exit, .animate-dropdown-up-exit {
-  opacity: 0;
-  scale: 0.987;
-  transition:
-    opacity var(--motion-dismiss) var(--motion-dismiss-ease),
-    scale var(--motion-dismiss) var(--motion-dismiss-ease);
   pointer-events: none;
 }
 
 .overlay-backdrop.overlay-backdrop-exit {
-  scale: none;
   /* Keep blocking the page until React removes the fading overlay. */
   pointer-events: auto;
   touch-action: none;
 }
 
-@starting-style {
-  .bg-panel-enter, .animate-terminal-enter, .animate-popover,
-  .animate-clone-panel, .animate-manage-panel, .animate-modal-dialog,
-  .animate-dropdown, .animate-dropdown-up {
-    opacity: 0;
-    scale: 0.976;
-  }
-
+@media (prefers-reduced-motion: no-preference) {
   .overlay-backdrop:not(.overlay-backdrop-exit) {
-    opacity: 0;
-  }
-}
-
-@supports not (transition-behavior: allow-discrete) {
-  @keyframes surface-fade-in {
-    from { opacity: 0; }
+    animation: surface-overlay-in 320ms var(--motion-present-ease) both;
   }
 
-  .bg-panel-enter, .animate-terminal-enter, .animate-popover,
-  .animate-clone-panel, .animate-manage-panel, .animate-modal-dialog,
-  .animate-dropdown, .animate-dropdown-up, .overlay-backdrop:not(.overlay-backdrop-exit) {
-    animation: surface-fade-in var(--motion-present) var(--motion-present-ease) both;
+  .overlay-backdrop.overlay-backdrop-exit {
+    animation: surface-overlay-out calc(var(--motion-dismiss) * 0.78) var(--motion-ease-out) both;
+  }
+
+  .bg-panel-enter, .animate-terminal-enter, .animate-dropdown {
+    animation: surface-panel-in var(--motion-present) var(--motion-present-ease) both;
+  }
+
+  .bg-panel-exit, .animate-terminal-exit {
+    animation: surface-panel-out var(--motion-dismiss) var(--motion-dismiss-ease) both;
+  }
+
+  .animate-clone-panel, .animate-modal-dialog {
+    animation: surface-center-panel-in var(--motion-present) var(--motion-present-ease) both;
+  }
+
+  .animate-clone-panel-exit, .animate-modal-dialog-exit {
+    animation: surface-center-panel-out var(--motion-dismiss) var(--motion-dismiss-ease) both;
+  }
+
+  .animate-manage-panel {
+    animation: surface-manage-in var(--motion-present) var(--motion-present-ease) both;
+  }
+
+  .animate-manage-panel-exit {
+    animation: surface-manage-out var(--motion-dismiss) var(--motion-dismiss-ease) both;
+  }
+
+  .animate-popover {
+    animation: surface-popover-in var(--motion-present) var(--motion-present-ease) both;
+  }
+
+  .animate-popover-exit {
+    animation: surface-popover-out var(--motion-dismiss) var(--motion-dismiss-ease) both;
+  }
+
+  .animate-dropdown-up {
+    animation: surface-dropdown-up-in var(--motion-present) var(--motion-present-ease) both;
+  }
+
+  .animate-dropdown-up-exit {
+    animation: surface-dropdown-up-out var(--motion-dismiss) var(--motion-dismiss-ease) both;
   }
 }
 
@@ -898,60 +950,30 @@ header span[class*="truncate"] {
   opacity: 0;
 }
 
-/* Sample the page scene, never the controls or text behind a floating panel. */
-[data-bg-sampled],
-header.fixed.left-0.right-0.z-50 > .ios-floating-menu[data-bg-sampled] {
-  isolation: isolate;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-header > .ios-floating-menu[data-bg-sampled] {
-  position: relative;
-}
-
-.instance-card-drawer__content[data-bg-sampled] {
+/* 停止态卡片展开详情面板：纯轻量圆角磨砂卡片，高不透明度防封面文字串色，零整屏克隆。 */
+.instance-card-drawer__content {
   position: relative;
   border-radius: 14px;
+  background: rgba(22, 16, 30, 0.86);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.28);
 }
 
-.surface-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-  contain: strict;
-  background: var(--plate-base, #1a1625);
+[data-theme-mode="dynamic"] .instance-card-drawer__content {
+  background: rgba(40, 15, 29, 0.84);
 }
 
-.surface-backdrop .cover-frozen-plate__stage,
-.surface-backdrop .cover-frozen-plate__world {
-  will-change: auto;
+.motion-instance-card.is-light .instance-card-drawer__content {
+  background: rgba(250, 248, 246, 0.92);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -0.5px 0 rgba(26, 22, 37, 0.09);
 }
 
-.surface-backdrop .cover-frozen-plate__wall {
-  inset: -36px;
-  background-origin: content-box;
-  padding: 36px;
-  transform: none;
-  filter: blur(20px) saturate(1.15);
-}
-
-.surface-backdrop .cover-frozen-plate__veil {
-  opacity: 1;
-  background-color: rgb(24 18 32 / 70%);
-}
-
-.surface-backdrop[data-plate-mode="ambient"] .cover-frozen-plate__veil {
-  background-color: rgb(28 20 32 / 18%);
-}
-
-.is-light > .surface-backdrop .cover-frozen-plate__veil,
-.motion-instance-card.is-light .surface-backdrop .cover-frozen-plate__veil,
-.sc-onboarding.is-light .surface-backdrop .cover-frozen-plate__veil {
-  background-color: rgb(255 254 252 / 76%);
+/* A resting cover only needs the DOM anchor for the next drag. */
+.flip-card:not([data-reordering]) .cover-frozen-plate {
+  display: none;
 }
 
 .motion-instance-card.is-expanded {
@@ -1000,29 +1022,31 @@ header > .ios-floating-menu[data-bg-sampled] {
   height: auto !important;
 }
 
-/* 让两页在滑块半程交接，避免两组文字在同一位置同时可见。 */
-@property --panel-presence {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
+/* 让两页在滑块半程交接，全程走纯 GPU 合成器 opacity（无主线程 @property 与 blur 重绘）。 */
 .motion-panel-face {
-  --panel-presence: 0;
-  opacity: clamp(0, calc(2 * var(--panel-presence) - 1), 1);
-  filter: blur(1px);
+  opacity: 0;
+  filter: none;
   visibility: hidden;
-  transition:
-    --panel-presence var(--motion-switch),
-    filter var(--motion-switch),
-    visibility 0s linear var(--motion-dissolve);
 }
 
 .motion-panel-face.is-active {
-  --panel-presence: 1;
+  opacity: 1;
   filter: none;
   visibility: visible;
-  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-panel-face {
+    transition:
+      opacity calc(var(--motion-dissolve) * 0.45) var(--motion-fade-ease) 0s,
+      visibility 0s linear calc(var(--motion-dissolve) * 0.45);
+  }
+
+  .motion-panel-face.is-active {
+    transition:
+      opacity calc(var(--motion-dissolve) * 0.5) var(--motion-fade-ease) calc(var(--motion-dissolve) * 0.45),
+      visibility 0s linear 0s;
+  }
 }
 
 /* 结构和内容共用缓动尾段，反向切换沿用当前进度。 */
