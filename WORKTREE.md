@@ -1,8 +1,12 @@
 # SillyClient 工作树规约：全端通用前端控制台开发 (Common Frontend)
 
+## 2026-12-13 1.15.6 三端构建与发布文案
+
+三端已同步 `8fbb7ab` 并完成构建。Android versionCode `82`、Windows `1.15.6`、iOS Build `57`。GitHub 发布正文和三端校验值见 [v1.15.6.md](release/v1.15.6.md)，开头引用段供应用内更新提示读取。本版条目已并入[版本记录](release/CHANGELOG.md)，归档包及社区公告草稿位于 `Local/artifacts/v1.15.6/`。
+
 ## 2026-12-13 1.15.6 共享前端验收记录
 
-本批交付范围为 `lts/common-frontend` 的共享前端与本文件。Android、Windows、iOS 工作树保留此前的 1.15.6 本地修改，尚未同步本轮最新界面与性能改动。未创建 Tag 或 Release，未重新生成 Pages 演示或三端安装包。
+共享前端提交 `8fbb7ab` 交付了以下界面和性能改动。Pages 演示未重新生成。
 
 已完成的界面与逻辑调整如下。
 
