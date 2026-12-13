@@ -1323,7 +1323,7 @@
             content: "";
             position: absolute;
             z-index: 0;
-            inset: -1px;
+            inset: -2px;
             border-radius: inherit;
             pointer-events: none;
             transform: none !important;

@@ -5,7 +5,10 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translate3d(0, 18px, 0);
+  /* Keep vertical slide strictly within the card's 14px bottom padding (10px < 14px)
+     so the rounded drawer never overflows or clips flat against the 26px card edge
+     even during 3D press/rebound motion. */
+  transform: translate3d(0, 10px, 0);
   transform-origin: bottom center;
   will-change: opacity, transform;
   transition:

@@ -5,6 +5,7 @@ import type { TavernInstance } from "../../types";
 import { useFrozenCoverPlate } from "./useFrozenCoverPlate";
 import { InstanceCardDrawer } from "./InstanceCardDrawer";
 import { InstanceRenameField, type InstanceRenameState } from "./InstanceRenameField";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface InstanceStoppedCardProps {
   instance: TavernInstance;
@@ -195,6 +196,7 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
 
         {/* 鼠标点击展开的详情抽屉 */}
         <InstanceCardDrawer isOpen={isExpanded}>
+          <SurfaceBackdrop />
           <div className={cn("instance-card-drawer__details p-2 space-y-1", isLight ? "text-[#1a1625]" : "text-white")}>
               {[
                 ["创建时间", instance.createdAt],
