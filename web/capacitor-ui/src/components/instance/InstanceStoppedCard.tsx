@@ -2,16 +2,15 @@ import React from "react";
 import { Play, MoreVertical, Lock } from "lucide-react";
 import { cn, formatDisplayVersion } from "../../lib/utils";
 import type { TavernInstance } from "../../types";
-import { coverTone, coverWash } from "./coverTone";
 import { useFrozenCoverPlate } from "./useFrozenCoverPlate";
 import { InstanceCardDrawer } from "./InstanceCardDrawer";
 import { InstanceRenameField, type InstanceRenameState } from "./InstanceRenameField";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface InstanceStoppedCardProps {
   instance: TavernInstance;
   index: number;
   isLight: boolean;
-  isDynamic?: boolean;
   glassBg?: string;
   isExpanded: boolean;
   launchingId: string | null;
@@ -45,7 +44,6 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
   instance,
   index,
   isLight,
-  isDynamic = false,
   isExpanded,
   launchingId,
   onToggleExpand,
@@ -55,7 +53,29 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
   isReordering = false,
 }) => {
   const coverSrc = instance.cover || "./tavern-logo.png";
-  const { rootRef, plateRef, usePlate } = useFrozenCoverPlate(isLight, isDynamic, isReordering, coverSrc);
+  const { rootRef, plateRef, usePlate } = useFrozenCoverPlate(isReordering, coverSrc);
+  const [keepBackdrop, setKeepBackdrop] = React.useState(isExpanded);
+
+  React.useLayoutEffect(() => {
+    if (isExpanded) {
+      setKeepBackdrop(true);
+      return;
+    }
+    if (!keepBackdrop) return;
+    const drawer = rootRef.current?.querySelector(".instance-card-drawer");
+    const fade = drawer?.getAnimations?.().find(
+      animation => "transitionProperty" in animation && animation.transitionProperty === "opacity"
+    );
+    if (!fade) {
+      setKeepBackdrop(false);
+      return;
+    }
+    // Keep the sampled material under the text until it is actually invisible.
+    let current = true;
+    const release = () => { if (current) setKeepBackdrop(false); };
+    fade.finished.then(release, release);
+    return () => { current = false; };
+  }, [isExpanded, keepBackdrop, rootRef]);
 
   return (
     <div
@@ -81,12 +101,7 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
           className="w-full h-full object-cover"
           loading="lazy"
         />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: coverWash(coverTone(isLight, isDynamic)),
-          }}
-        />
+        <div className="absolute inset-0 card-cover-wash" aria-hidden="true" />
       </div>
 
       <div className="card-volume-wash" aria-hidden="true" />
@@ -107,7 +122,7 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
         )}
       />
 
-      <div className="relative h-full flex flex-col p-3.5 overflow-hidden rounded-[26px]">
+      <div className="stopped-card-content relative h-full flex flex-col p-3.5 overflow-hidden rounded-[26px]">
         {/* 版本胶囊与密码锁标记 */}
         <div className="self-start flex items-center gap-1.5 w-fit">
           <span
@@ -203,58 +218,18 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
 
         {/* 鼠标点击展开的详情抽屉 */}
         <InstanceCardDrawer isOpen={isExpanded}>
-            <div className="pt-2 space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span
-                  className={cn(
-                    isLight ? "text-[#1a1625]/35" : "text-white/40"
-                  )}
-                >
-                  创建时间
-                </span>
-                <span
-                  className={cn(
-                    "font-medium tabular-nums",
-                    isLight ? "text-[#1a1625]/60" : "text-white/70"
-                  )}
-                >
-                  {instance.createdAt || "—"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-[11px]">
-                <span
-                  className={cn(
-                    isLight ? "text-[#1a1625]/35" : "text-white/40"
-                  )}
-                >
-                  上次使用
-                </span>
-                <span
-                  className={cn(
-                    "font-medium tabular-nums",
-                    isLight ? "text-[#1a1625]/60" : "text-white/70"
-                  )}
-                >
-                  {instance.lastUsed || "—"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-[11px]">
-                <span
-                  className={cn(
-                    isLight ? "text-[#1a1625]/35" : "text-white/40"
-                  )}
-                >
-                  累计使用
-                </span>
-                <span
-                  className={cn(
-                    "font-medium tabular-nums",
-                    isLight ? "text-[#1a1625]/60" : "text-white/70"
-                  )}
-                >
-                  {instance.totalUsage || "—"}
-                </span>
-              </div>
+          {(isExpanded || keepBackdrop) && <SurfaceBackdrop />}
+          <div className={cn("instance-card-drawer__details p-2 space-y-1", isLight ? "text-[#1a1625]" : "text-white")}>
+              {[
+                ["创建时间", instance.createdAt],
+                ["上次使用", instance.lastUsed],
+                ["累计使用", instance.totalUsage],
+              ].map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between text-[11px]">
+                  <span className="opacity-75">{label}</span>
+                  <span className="font-medium tabular-nums opacity-90">{value || "—"}</span>
+                </div>
+              ))}
               <div className="flex items-center justify-between pt-1.5">
                 <button
                   onClick={(e) => {
@@ -291,7 +266,7 @@ export const InstanceStoppedCard: React.FC<InstanceStoppedCardProps> = ({
                   <MoreVertical className="w-3 h-3 text-current transition-colors" />
                 </button>
               </div>
-            </div>
+          </div>
         </InstanceCardDrawer>
       </div>
     </div>

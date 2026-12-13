@@ -35,10 +35,13 @@ export const LayerBackdrop: React.FC<LayerBackdropProps> = ({
 
   return (
     <div
-      onClick={onClick}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (!isClosing) onClick?.();
+      }}
       style={backdropStyle}
       className={cn(
-        "fixed inset-0 overlay-backdrop",
+        "fixed inset-0 touch-none overlay-backdrop",
         blur ? "bg-black/25 backdrop-blur-[2px]" : "bg-black/15",
         isClosing && "overlay-backdrop-exit",
         className

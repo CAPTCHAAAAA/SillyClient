@@ -7,6 +7,7 @@ import { ActionButton } from "../common/ActionButton";
 import { ErrorReportAlert } from "../common/ErrorReportAlert";
 import type { DiagnosticContext } from "../../lib/native-errors";
 import type { TavernInstance } from "../../types";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface DeleteConfirmDialogProps {
   instance: TavernInstance | null;
@@ -66,6 +67,7 @@ export const DeleteConfirmDialog: React.FC<DeleteConfirmDialogProps> = ({
           width: "min(380px, calc(var(--ui-vw, 100vw) - 2rem))",
         }}
       >
+        <SurfaceBackdrop />
         <div
           className="flex h-12 items-center justify-between px-5"
         >

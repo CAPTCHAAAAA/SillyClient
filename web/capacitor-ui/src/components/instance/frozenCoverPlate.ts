@@ -1,14 +1,17 @@
-const alphaCache = new Map<string, boolean>();
+import { getAppliedUiScale } from "../../lib/ui-scale";
+
+const alphaCache = new WeakMap<HTMLImageElement, { src: string; transparent: boolean }>();
+
+export function isKnownClearCover(src?: string) {
+  return !src || /cover-clear-|tavern-logo/i.test(src);
+}
 
 export function coverIsTransparent(img: HTMLImageElement): boolean {
   const key = img.currentSrc || img.src;
   if (!key) return false;
-  const cached = alphaCache.get(key);
-  if (cached != null) return cached;
-  if (/cover-clear-|tavern-logo/i.test(key)) {
-    alphaCache.set(key, true);
-    return true;
-  }
+  const cached = alphaCache.get(img);
+  if (cached?.src === key) return cached.transparent;
+  if (isKnownClearCover(key)) return true;
   if (!img.complete || img.naturalWidth < 1) return false;
   try {
     const canvas = document.createElement("canvas");
@@ -26,10 +29,10 @@ export function coverIsTransparent(img: HTMLImageElement): boolean {
       if (pixels[index] < 240) clear += 1;
     }
     const transparent = clear / total > 0.04;
-    alphaCache.set(key, transparent);
+    alphaCache.set(img, { src: key, transparent });
     return transparent;
   } catch {
-    alphaCache.set(key, false);
+    alphaCache.set(img, { src: key, transparent: false });
     return false;
   }
 }
@@ -43,15 +46,16 @@ export interface FrozenPlateBaseMetrics {
 }
 
 export function measureFrozenPlateBase(slotEl: HTMLElement): FrozenPlateBaseMetrics | null {
-  const world = slotEl.querySelector<HTMLElement>(".cover-frozen-plate__world");
+  const world = slotEl.querySelector<HTMLElement>(".cover-frozen-plate .cover-frozen-plate__world");
   if (!world) return null;
   const rect = slotEl.getBoundingClientRect();
   if (rect.width < 4 || rect.height < 4) return null;
+  const zoom = getAppliedUiScale();
   return {
-    left: rect.left,
-    top: rect.top,
-    width: rect.width,
-    height: rect.height,
+    left: rect.left / zoom,
+    top: rect.top / zoom,
+    width: rect.width / zoom,
+    height: rect.height / zoom,
     world,
   };
 }
@@ -68,18 +72,26 @@ export function applyFrozenPlateTransformFromBase(
   base.world.style.transform = `scale(${invS.toFixed(5)}) translate3d(${-curLeft.toFixed(2)}px, ${-curTop.toFixed(2)}px, 0)`;
 }
 
+// DOMRect includes root zoom; offsetWidth and CSS translations are in logical pixels.
+function plateTransform(rect: DOMRect, width: number, height: number, zoom: number) {
+  // offsetWidth/Height round to integers. Don't stretch a viewport-sized image
+  // for a fractional layout pixel on a small, stationary menu.
+  const x = Math.abs(width - rect.width / zoom) <= 0.5 ? 1 : width * zoom / rect.width;
+  const y = Math.abs(height - rect.height / zoom) <= 0.5 ? 1 : height * zoom / rect.height;
+  return `scale(${x.toFixed(5)}, ${y.toFixed(5)}) translate3d(${(-rect.left / zoom).toFixed(2)}px, ${(-rect.top / zoom).toFixed(2)}px, 0)`;
+}
+
+export function measurePlateTransform(element: HTMLElement, zoom = getAppliedUiScale()) {
+  const rect = element.getBoundingClientRect();
+  if (rect.width < 4 || rect.height < 4) return null;
+  return plateTransform(rect, element.offsetWidth, element.offsetHeight, zoom);
+}
+
 export function syncFrozenPlatePosition(card: HTMLElement) {
-  const world = card.querySelector<HTMLElement>(".cover-frozen-plate__world");
+  const world = card.querySelector<HTMLElement>(".cover-frozen-plate .cover-frozen-plate__world");
   if (!world) return;
-  const rect = card.getBoundingClientRect();
-  if (rect.width < 4 || rect.height < 4) return;
-  const baseW = card.offsetWidth || rect.width;
-  const baseH = card.offsetHeight || rect.height;
-  const scaleX = baseW > 0 ? rect.width / baseW : 1;
-  const scaleY = baseH > 0 ? rect.height / baseH : 1;
-  const invX = scaleX > 0.01 ? 1 / scaleX : 1;
-  const invY = scaleY > 0.01 ? 1 / scaleY : 1;
-  world.style.transform = `scale(${invX.toFixed(5)}, ${invY.toFixed(5)}) translate3d(${-rect.left.toFixed(2)}px, ${-rect.top.toFixed(2)}px, 0)`;
+  const transform = measurePlateTransform(card);
+  if (transform) world.style.transform = transform;
 }
 
 interface FrozenPlateRefresh {
@@ -88,20 +100,66 @@ interface FrozenPlateRefresh {
   allowWhileReordering: boolean;
 }
 
+function readPlateBase(page: Element | null, isLight: boolean) {
+  // The page's computed background can still be the previous theme's first frame.
+  const tone = page?.getAttribute("data-theme-tone");
+  if (tone === "light") return "rgb(var(--app-light-surface-rgb))";
+  if (tone === "dark") return "#1a1625";
+
+  const color = page && getComputedStyle(page).backgroundColor;
+  if (color && color !== "rgba(0, 0, 0, 0)" && color !== "transparent") return color;
+  return isLight ? "#f4f0ed" : "#1a1625";
+}
+
+function readPlateTheme(page: Element | null, isLight: boolean) {
+  const base = readPlateBase(page, isLight);
+  // Only the live page owns the scene. A saved wallpaper can be inactive.
+  const ambient = page?.querySelector<HTMLElement>(":scope > [data-app-backdrop='ambient']");
+  const wall = page?.querySelector<HTMLElement>(":scope > [data-app-backdrop='image']");
+  const wallBg = wall?.style.backgroundImage || "";
+  const modeKey = page?.getAttribute("data-theme-mode") === "dynamic"
+    ? "ambient"
+    : wallBg && page?.hasAttribute("data-wallpaper-active") ? "wall" : "solid";
+  return { base, wallBg, ambient, modeKey, paused: ambient?.classList.contains("ambient-paused") ?? false };
+}
+
+type PlateTheme = ReturnType<typeof readPlateTheme>;
+
+function applyPlateTheme(host: HTMLElement, card: HTMLElement, scene: PlateTheme) {
+  for (const node of host === card ? [host] : [host, card]) {
+    if (node.style.getPropertyValue("--plate-base") !== scene.base) {
+      node.style.setProperty("--plate-base", scene.base);
+    }
+  }
+  if (host.dataset.plateMode !== scene.modeKey) host.dataset.plateMode = scene.modeKey;
+  const wall = host.querySelector<HTMLElement>(".cover-frozen-plate__wall");
+  if (wall && wall.style.backgroundImage !== scene.wallBg) wall.style.backgroundImage = scene.wallBg;
+  host.querySelector(".cover-frozen-plate__ambient")?.classList.toggle("ambient-paused", scene.paused);
+}
+
+// A theme switch does not change geometry or the phase of mounted glow layers.
+const mountedPlates = new Map<HTMLElement, HTMLElement>();
+
+export function registerPlate(host: HTMLElement, card: HTMLElement = host) {
+  mountedPlates.set(host, card);
+  queueFrozenPlate(host, card, host !== card);
+  return () => {
+    mountedPlates.delete(host);
+    pendingRefreshes.delete(host);
+  };
+}
+
+export function syncPlateThemes() {
+  const page = document.querySelector("[data-theme-mode]");
+  if (!page) return;
+  const theme = readPlateTheme(page, false);
+  mountedPlates.forEach((card, host) => applyPlateTheme(host, card, theme));
+}
+
 function readBackdropScene(page: Element | null, isLight: boolean) {
-  const fallbackBase = isLight ? "#f4f0ed" : "#1a1625";
-  const rawBase = page ? getComputedStyle(page).backgroundColor : fallbackBase;
-  const base = !rawBase || rawBase === "rgba(0, 0, 0, 0)" || rawBase === "transparent" ? fallbackBase : rawBase;
-  const wall = document.querySelector<HTMLElement>("[data-app-backdrop='image'], [data-preview-wallpaper]");
-  const ambient = document.querySelector<HTMLElement>("[data-app-backdrop='ambient'], .ambient-glow-container");
-  const wallStyle = wall ? getComputedStyle(wall) : null;
-  const wallBg = wallStyle
-    ? wallStyle.backgroundImage && wallStyle.backgroundImage !== "none"
-      ? wallStyle.backgroundImage
-      : wallStyle.getPropertyValue("--preview-wallpaper-image").trim() || "none"
-    : "";
-  const modeKey = wall ? `wall:${wallBg}` : ambient ? "ambient" : "solid";
-  const glows = !wall && ambient
+  const theme = readPlateTheme(page, isLight);
+  const { ambient } = theme;
+  const glows = ambient
     ? Array.from(ambient.querySelectorAll<HTMLElement>(".ambient-glow")).map(glow => {
         const animation = glow.getAnimations?.()[0];
         return {
@@ -112,18 +170,21 @@ function readBackdropScene(page: Element | null, isLight: boolean) {
         };
       })
     : [];
-  return { base, wall, wallBg, ambient, modeKey, glows, paused: ambient?.classList.contains("ambient-paused") ?? false };
+  return { ...theme, glows };
 }
 
 function refreshFrozenPlates(targets: FrozenPlateRefresh[]) {
+  if (!targets.length) return;
+  const zoom = getAppliedUiScale();
+  const app = document.querySelector<HTMLElement>("[data-theme-tone]");
   const scenes = new Map<Element, ReturnType<typeof readBackdropScene>>();
   const snapshots = targets.flatMap(target => {
     const { card, host, allowWhileReordering } = target;
     if (!card.isConnected || !host.isConnected) return [];
     if (!allowWhileReordering && card.closest("[data-reordering='true'], [data-dropping='true'], [data-reorder-committing='true']")) return [];
-    const rect = card.getBoundingClientRect();
-    if (rect.width < 8 || rect.height < 8) return [];
-    const page = card.closest(".min-h-screen");
+    const transform = measurePlateTransform(card, zoom);
+    if (!transform) return [];
+    const page = app ?? card.closest(".min-h-screen");
     const sceneKey = page || card;
     let scene = scenes.get(sceneKey);
     if (!scene) {
@@ -131,32 +192,20 @@ function refreshFrozenPlates(targets: FrozenPlateRefresh[]) {
       scenes.set(sceneKey, scene);
     }
     return [{
-      ...target, scene, rect,
-      width: card.offsetWidth || rect.width,
-      height: card.offsetHeight || rect.height,
+      ...target, scene, transform,
       world: host.querySelector<HTMLElement>(".cover-frozen-plate__world"),
     }];
   });
 
+  const created = [];
   for (const snapshot of snapshots) {
     const { host, card, scene } = snapshot;
-    for (const node of [host, card]) {
-      if (node.style.getPropertyValue("--plate-base") !== scene.base) {
-        node.style.setProperty("--plate-base", scene.base);
-      }
-    }
-    if (!snapshot.world || host.dataset.plateMode !== scene.modeKey) {
-      host.dataset.plateMode = scene.modeKey;
+    if (!snapshot.world) {
       const stage = document.createElement("div");
       stage.className = "cover-frozen-plate__stage";
       const world = document.createElement("div");
       world.className = "cover-frozen-plate__world";
-      if (scene.wall) {
-        const wallLayer = document.createElement("div");
-        wallLayer.className = "cover-frozen-plate__wall";
-        wallLayer.style.backgroundImage = scene.wallBg;
-        world.appendChild(wallLayer);
-      } else if (scene.ambient) {
+      if (scene.ambient) {
         const ambientWrap = document.createElement("div");
         ambientWrap.className = "cover-frozen-plate__ambient";
         if (scene.paused) ambientWrap.classList.add("ambient-paused");
@@ -167,26 +216,23 @@ function refreshFrozenPlates(targets: FrozenPlateRefresh[]) {
         }
         world.appendChild(ambientWrap);
       }
+      const wallLayer = document.createElement("div");
+      wallLayer.className = "cover-frozen-plate__wall";
+      world.appendChild(wallLayer);
       stage.appendChild(world);
       const veil = document.createElement("div");
       veil.className = "cover-frozen-plate__veil";
       host.replaceChildren(stage, veil);
       snapshot.world = world;
+      created.push({ world, scene });
     }
-    const world = snapshot.world;
-    const ambientWrap = world.querySelector<HTMLElement>(".cover-frozen-plate__ambient");
-    if (scene.ambient && ambientWrap?.classList.contains("ambient-paused") !== scene.paused) {
-      ambientWrap?.classList.toggle("ambient-paused", scene.paused);
-    }
-    const scaleX = snapshot.rect.width / snapshot.width;
-    const scaleY = snapshot.rect.height / snapshot.height;
-    const invX = scaleX > 0.01 ? 1 / scaleX : 1;
-    const invY = scaleY > 0.01 ? 1 / scaleY : 1;
-    world.style.transform = `scale(${invX.toFixed(5)}, ${invY.toFixed(5)}) translate3d(${-snapshot.rect.left.toFixed(2)}px, ${-snapshot.rect.top.toFixed(2)}px, 0)`;
+    applyPlateTheme(host, card, scene);
+    snapshot.world.style.transform = snapshot.transform;
   }
 
-  const animationUpdates = snapshots.flatMap(({ world, scene }) => {
-    if (!world || !scene.ambient) return [];
+  // A resize or drag only moves an existing world. Never restart its drift.
+  const animationUpdates = created.flatMap(({ world, scene }) => {
+    if (!scene.ambient) return [];
     return Array.from(world.querySelectorAll<HTMLElement>(".ambient-glow")).flatMap((glow, index) => {
       const source = scene.glows[index];
       const animation = glow.getAnimations?.()[0];
@@ -195,7 +241,11 @@ function refreshFrozenPlates(targets: FrozenPlateRefresh[]) {
   });
   for (const { animation, source } of animationUpdates) {
     try {
-      animation.startTime = source.startTime;
+      if (source.animation.playState === "paused" || source.startTime == null) {
+        animation.currentTime = source.currentTime;
+      } else {
+        animation.startTime = source.startTime;
+      }
     } catch {
       try {
         animation.currentTime = source.currentTime;

@@ -5,6 +5,7 @@ import type { TavernInstance } from "../../types";
 import { InstanceCard } from "./InstanceCard";
 import type { InstanceRenameState } from "./InstanceRenameField";
 import { setCarouselSnapLock } from "../../lib/carousel-snap";
+import { toUnscaledPx } from "../../lib/ui-scale";
 import { createPaginationMotion, paginationCenter, paginationDotOpacity, PAGINATION_REST_WIDTH } from "../../lib/pagination-motion";
 import { FlipCard } from "../common/FlipCard";
 import {
@@ -91,7 +92,7 @@ function CreateCardFace({
   label: string;
   hint: string;
 }) {
-  const { rootRef, plateRef } = useFrozenCoverPlate(isLight, isDynamic, isReordering);
+  const { rootRef, plateRef } = useFrozenCoverPlate(isReordering);
 
   return (
     <div
@@ -106,7 +107,7 @@ function CreateCardFace({
       <div className="absolute inset-0">
         <div ref={plateRef} className="cover-frozen-plate" />
       </div>
-      {isDynamic && <div className="card-volume-wash" aria-hidden="true" />}
+      <div className="card-volume-wash" data-active={isDynamic} aria-hidden="true" />
       <div className="relative z-[2] flex h-full flex-col justify-between p-3.5">
         <div
           className={cn(
@@ -646,7 +647,7 @@ const InstanceCarouselComponent = forwardRef<InstanceCarouselRef, InstanceCarous
 
       // 已处于拖拽重排模式中：纯在当前视口内平滑计算槽位，容器保持完全静止
       e.preventDefault();
-      const dx = e.clientX - start.x;
+      const dx = toUnscaledPx(e.clientX - start.x);
       pushGestureSample(reorderSamplesRef.current, e.clientX, performance.now());
       const stride = reorderStrideRef.current ?? (reorderStrideRef.current = getCardStride());
       const slotDelta = Math.round(dx / stride);
@@ -691,7 +692,7 @@ const InstanceCarouselComponent = forwardRef<InstanceCarouselRef, InstanceCarous
       const fromOffset = currentReorder.dragOffset;
       const finalOffset = (currentReorder.targetIndex - currentReorder.draggedIndex) * stride;
       const distance = finalOffset - fromOffset;
-      const pointerVelocity = gestureVelocity(reorderSamplesRef.current, performance.now());
+      const pointerVelocity = toUnscaledPx(gestureVelocity(reorderSamplesRef.current, performance.now()));
       const travel = releaseDuration(distance, pointerVelocity);
       const duration = reducedMotionRef.current ? 0 : travel;
 
@@ -1111,7 +1112,7 @@ const InstanceCarouselComponent = forwardRef<InstanceCarouselRef, InstanceCarous
                 isReordering={Boolean(reorderState?.active && reorderState.draggedIndex === slotIndex)}
                 isDropping={Boolean(reorderState?.active && reorderState.draggedIndex === slotIndex && reorderState.isDropping)}
                 isReorderCommitting={isReorderCommitting}
-                onPointerDownCapture={(e) => handleCardPointerDown(slotIndex, e)}
+                onSlotPointerDown={handleCardPointerDown}
                 isLight={isLight}
                 isDynamic={isDynamic}
                 glassBg={glassBg}

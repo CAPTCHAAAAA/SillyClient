@@ -3,6 +3,7 @@ import { ChevronDown, Info, LoaderCircle } from "lucide-react";
 import { TarvenEnv } from "../../capacitor-plugin";
 import type { PreinstalledExtensionId } from "../../capacitor-plugin";
 import { cn } from "../../lib/utils";
+import { observePanelHeight } from "../../lib/panel-dissolve";
 import { LAYERS } from "../../constants/layers";
 import { PreinstallOptions } from "../instance/PreinstallOptions";
 import { ActionButton } from "../common/ActionButton";
@@ -14,6 +15,7 @@ import {
   isUserCancellationError,
   type DiagnosticContext,
 } from "../../lib/native-errors";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export type WizardMode = "local" | "remote";
 
@@ -258,7 +260,6 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
   const wizardLocalRef = useRef<HTMLDivElement>(null);
   const wizardRemoteRef = useRef<HTMLDivElement>(null);
   const wizardBodyRef = useRef<HTMLDivElement>(null);
-  const [wizardHeight, setWizardHeight] = useState<number | null>(null);
   const [wizardBodyFade, setWizardBodyFade] = useState({
     top: false,
     bottom: false,
@@ -283,22 +284,9 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
       newInstanceMode === "local"
         ? wizardLocalRef.current
         : wizardRemoteRef.current;
-    if (!targetEl) return;
-
-    const measureHeight = (entry?: ResizeObserverEntry) => {
-      const borderBoxSize = entry?.borderBoxSize;
-      const measured = Array.isArray(borderBoxSize)
-        ? (borderBoxSize[0] as ResizeObserverSize | undefined)?.blockSize
-        : (borderBoxSize as ResizeObserverSize | undefined)?.blockSize;
-      const height = measured ?? targetEl.offsetHeight;
-      if (height > 0) setWizardHeight(Math.ceil(height));
-    };
-
-    measureHeight();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => measureHeight(entry));
-    observer.observe(targetEl);
-    return () => observer.disconnect();
+    const stack = wizardContainerRef.current;
+    if (!stack || !targetEl) return;
+    return observePanelHeight(stack, targetEl);
   }, [
     isOpen,
     newInstanceMode,
@@ -331,7 +319,6 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
   }, [
     isOpen,
     newInstanceMode,
-    wizardHeight,
     newInstanceError,
     newInstanceDiagnostic,
     newInstanceCompanionPresetEnabled,
@@ -340,9 +327,6 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
 
   const handleSwitchMode = (mode: WizardMode) => {
     if (mode === newInstanceMode) return;
-    if (wizardContainerRef.current) {
-      setWizardHeight(wizardContainerRef.current.offsetHeight);
-    }
     switchInstanceMode(mode);
   };
 
@@ -375,6 +359,7 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
         maxHeight: "min(calc(var(--ui-vh, 100vh) * 0.85), calc(var(--ui-vh, 100vh) - 4rem))",
       }}
     >
+      <SurfaceBackdrop />
       <div
         className={cn(
           "flex h-12 flex-shrink-0 items-center border-b px-5",
@@ -434,7 +419,7 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
                 type="button"
                 onClick={() => handleSwitchMode("local")}
                 aria-pressed={newInstanceMode === "local"}
-                className="ios-choice-control flex items-center justify-center gap-1.5 py-2 text-xs font-medium transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="ios-choice-control flex items-center justify-center gap-1.5 py-2 text-xs font-medium"
               >
                 本地实例
               </button>
@@ -442,7 +427,7 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
                 type="button"
                 onClick={() => handleSwitchMode("remote")}
                 aria-pressed={newInstanceMode === "remote"}
-                className="ios-choice-control flex items-center justify-center gap-1.5 py-2 text-xs font-medium transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="ios-choice-control flex items-center justify-center gap-1.5 py-2 text-xs font-medium"
               >
                 远程连接
               </button>
@@ -452,7 +437,6 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
           <div
             ref={wizardContainerRef}
             className="motion-panel-stack"
-            style={{ height: wizardHeight ? `${wizardHeight}px` : undefined }}
           >
             <div
               ref={wizardLocalRef}
@@ -715,6 +699,7 @@ export const NewInstanceWizardModal: React.FC<NewInstanceWizardModalProps> = ({
                     newRemoteAuthEnabled && "is-open"
                   )}
                   aria-hidden={!newRemoteAuthEnabled}
+                  inert={!newRemoteAuthEnabled}
                 >
                   <div className="motion-accordion-inner">
                     <div className="pt-3">

@@ -11,6 +11,7 @@ import { useInstanceLogs } from "../../hooks/useInstanceLogs";
 import { GLOBAL_LOG_KEY, instanceLogs } from "../../lib/log-store";
 import { TerminalWell } from "../common/TerminalWell";
 import { CornerResizeCurve, CORNER_RESIZE_SAFE_INSET } from "./CornerResizeCurve";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 const VIEWPORT_PADDING = 8;
 const VIEWPORT_SPACING = VIEWPORT_PADDING + CORNER_RESIZE_SAFE_INSET;
@@ -256,6 +257,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({
         maxHeight: `calc(var(--ui-vh, 100vh) - ${VIEWPORT_SPACING}px)`,
       }}
     >
+      <SurfaceBackdrop />
       {/* 毛玻璃卡片本体，裁剪只作用在这里，不牵连外面的手柄 */}
       <div
         className="absolute inset-0 flex flex-col overflow-hidden rounded-[inherit]"

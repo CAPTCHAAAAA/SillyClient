@@ -69,8 +69,12 @@ export function PreinstallOptions({
                   <span className="companion-preset__knob" />
                 </button>
               </div>
-              <div className="companion-preset__details" aria-hidden={!themeEnabled} inert={!themeEnabled}>
-                <div className="companion-preset__details-inner">
+              <div
+                className={cn("companion-preset__details motion-accordion", themeEnabled && "is-open")}
+                aria-hidden={!themeEnabled}
+                inert={!themeEnabled}
+              >
+                <div className="motion-accordion-inner">
                   <div className="companion-preset__details-body">
                     <div className="companion-preset__detail-row">
                       <span>主题</span>

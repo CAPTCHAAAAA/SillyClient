@@ -1,0 +1,6 @@
+@media (prefers-reduced-motion: no-preference) {
+  #sillyclient-dev-dock :is(.ios-floating-menu, button, .font-medium, .rounded-full) {
+    transition: color var(--motion-switch), background-color var(--motion-switch),
+      box-shadow var(--motion-switch), transform var(--motion-release) var(--motion-ease-release);
+  }
+}

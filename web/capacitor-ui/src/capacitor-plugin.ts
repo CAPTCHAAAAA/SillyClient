@@ -320,7 +320,7 @@ export interface TarvenEnvPlugin {
   scanInstances(): Promise<{ instances: ScannedInstance[] }>
 
   /** 读取实例详情(关于页真实数据)。 */
-  getInstanceInfo(options: { instanceId: string; installPath?: string; port?: number }): Promise<InstanceInfo>
+  getInstanceInfo(options: { instanceId: string; installPath?: string; port?: number; includeSize?: boolean }): Promise<InstanceInfo>
 
   /** 在当前平台的原生控制台中执行命令。 */
   sendCommand(options: { text: string; instanceId?: string }): Promise<void>

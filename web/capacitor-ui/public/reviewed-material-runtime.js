@@ -288,15 +288,6 @@
               inset 0 0.5px 0 rgba(255, 255, 255, 0.56) !important;
           }
 
-          /* 2b — 菜单弹出/收回动画：显式启用应用自带的 panel-pop 序列，退场对齐 --motion-dismiss 同步节奏 */
-          .ios-floating-menu.bg-panel-enter {
-            animation: panel-pop-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both !important;
-          }
-
-          .ios-floating-menu.bg-panel-exit {
-            animation: panel-pop-out var(--motion-dismiss, 280ms) var(--motion-present-ease, cubic-bezier(0.5, 0, 0.2, 1)) both !important;
-          }
-
           @keyframes preview-panel-fade-in {
             from { opacity: 0; }
           }
@@ -311,22 +302,22 @@
             z-index: 10;
           }
 
-          [data-preview-wallpaper] {
+          [data-app-backdrop="image"] {
             overflow: hidden;
             isolation: isolate;
           }
 
-          [data-preview-wallpaper]::before,
-          [data-preview-wallpaper]::after {
+          [data-app-backdrop="image"]::before,
+          [data-app-backdrop="image"]::after {
             content: "";
             position: absolute;
             pointer-events: none;
           }
 
-          [data-preview-wallpaper]::before {
+          [data-app-backdrop="image"]::before {
             z-index: 0;
             inset: -20px;
-            background-image: var(--preview-wallpaper-image);
+            background-image: inherit;
             background-position: center;
             background-repeat: no-repeat;
             background-size: cover;
@@ -334,7 +325,7 @@
             transform: scale(1.045);
           }
 
-          [data-preview-wallpaper]::after {
+          [data-app-backdrop="image"]::after {
             z-index: 1;
             inset: 0;
             background: rgba(16, 10, 16, 0.23);
@@ -342,8 +333,14 @@
             backdrop-filter: blur(1px);
           }
 
-          body[data-preview-light] [data-preview-wallpaper]::after {
+          body[data-preview-light] [data-app-backdrop="image"]::after {
             background: rgba(255, 255, 255, 0.28);
+          }
+
+          @media (prefers-reduced-motion: no-preference) {
+            [data-app-backdrop="image"]::after {
+              transition: background-color var(--motion-switch);
+            }
           }
 
           [data-preview-logo] > span {
@@ -1156,30 +1153,6 @@
               inset 0 1px 2px oklch(0.25 0.02 260 / 0.08) !important;
           }
 
-          /* 主题切换：根背景做短插值，真实主题提交后叠一层目标色淡出。
-             不保存旧 DOM，也不对整棵子树施加 transition。 */
-          #root > div[class*="duration-900"] {
-            transition-property: background-color !important;
-            transition-duration: 260ms !important;
-            transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
-          }
-
-          .preview-theme-wash {
-            position: fixed;
-            inset: 0;
-            z-index: 2147483646;
-            pointer-events: none;
-            opacity: 0;
-            contain: strict;
-            will-change: opacity;
-          }
-
-          @media (prefers-reduced-motion: reduce) {
-            #root > div[class*="duration-900"] {
-              transition-duration: 1ms !important;
-            }
-          }
-
           /* 5 — 实例卡片：保持原透明玻璃底 + 轻微柔焦边缘。
              全部可调项走 CSS 变量，由右侧调试面板实时驱动（初值=v6）。
              圆角率 22px + background-clip: border-box 保证真圆角渲染。 */
@@ -1341,6 +1314,13 @@
             background: transparent !important;
           }
 
+          /* Theme and expansion are independent: keep opacity for expansion. */
+          @property --sc-cover-day {
+            syntax: "<number>";
+            inherits: false;
+            initial-value: 0;
+          }
+
           .motion-instance-card:not([data-create-card]) > .relative::before,
           .motion-instance-card:not([data-create-card]) > .relative::after,
           .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before,
@@ -1353,17 +1333,28 @@
             pointer-events: none;
             transform: none !important;
             will-change: opacity;
+            --sc-cover-day: 0;
+            --sc-cover-night: calc(1 - var(--sc-cover-day));
+            transition: opacity 460ms var(--card-fade-ease), --sc-cover-day var(--motion-switch);
+          }
+
+          body[data-preview-light] .motion-instance-card:not([data-create-card]) > .relative::before,
+          body[data-preview-light] .motion-instance-card:not([data-create-card]) > .relative::after,
+          body[data-preview-light] .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before,
+          body[data-preview-light] .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
+            --sc-cover-day: 1;
           }
 
           .motion-instance-card:not([data-create-card]) > .relative::before,
           .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before {
             opacity: 1;
-            transition: opacity 460ms var(--card-fade-ease);
-            background: linear-gradient(
+            --sc-cover-dark-alpha: calc(var(--sf-grad-bc, 0.55) * var(--sc-cover-night));
+            --sc-cover-light-alpha: calc(var(--sf-lg-bc, 0.92) * var(--sc-cover-day));
+            --sc-cover-dark-mask: linear-gradient(
               to top,
-              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sf-grad-bc, 0.55)) 0%,
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sf-grad-bc, 0.55) * 0.51)) calc(var(--sf-grad-hc, 68%) * 0.56),
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sf-grad-bc, 0.55) * 0.11)) var(--sf-grad-hc, 68%),
+              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sc-cover-dark-alpha)) 0%,
+              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.51)) calc(var(--sf-grad-hc, 68%) * 0.56),
+              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.11)) var(--sf-grad-hc, 68%),
               transparent 100%
             );
           }
@@ -1371,12 +1362,13 @@
           .motion-instance-card:not([data-create-card]) > .relative::after,
           .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
             opacity: 0;
-            transition: opacity 460ms var(--card-fade-ease);
-            background: linear-gradient(
+            --sc-cover-dark-alpha: calc(var(--sf-grad-be, 0.72) * var(--sc-cover-night));
+            --sc-cover-light-alpha: calc(var(--sf-lg-be, 0.96) * var(--sc-cover-day));
+            --sc-cover-dark-mask: linear-gradient(
               to top,
-              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sf-grad-be, 0.72)) 0%,
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sf-grad-be, 0.72) * 0.62)) calc(var(--sf-grad-he, 85%) * 0.65),
-              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sf-grad-be, 0.72) * 0.17)) var(--sf-grad-he, 85%),
+              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sc-cover-dark-alpha)) 0%,
+              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.62)) calc(var(--sf-grad-he, 85%) * 0.65),
+              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.17)) var(--sf-grad-he, 85%),
               transparent 100%
             );
           }
@@ -1397,27 +1389,26 @@
             opacity: 1;
           }
 
-          /* 浅色模式沿用独立浅色参数，只替换两张遮罩层的填充。 */
-          body[data-preview-light] .motion-instance-card:not([data-create-card]) > .relative::before,
-          body[data-preview-light] .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before {
-            background: linear-gradient(
+          .motion-instance-card:not([data-create-card]) > .relative::before,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before {
+            background: var(--sc-cover-dark-mask), linear-gradient(
               to top,
-              rgba(var(--sf-lg-rgb, 244 240 237) / var(--sf-lg-bc, 0.92)) 0%,
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-bc, 0.92) * 0.85)) calc(var(--sf-lg-hc, 75%) * 0.6),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-bc, 0.92) * 0.33)) var(--sf-lg-hc, 75%),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-bc, 0.92) * 0.09)) calc(var(--sf-lg-hc, 75%) * 1.22),
+              rgba(var(--sf-lg-rgb, 244 240 237) / var(--sc-cover-light-alpha)) 0%,
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.85)) calc(var(--sf-lg-hc, 75%) * 0.6),
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.33)) var(--sf-lg-hc, 75%),
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.09)) calc(var(--sf-lg-hc, 75%) * 1.22),
               transparent 100%
             );
           }
 
-          body[data-preview-light] .motion-instance-card:not([data-create-card]) > .relative::after,
-          body[data-preview-light] .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
-            background: linear-gradient(
+          .motion-instance-card:not([data-create-card]) > .relative::after,
+          .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
+            background: var(--sc-cover-dark-mask), linear-gradient(
               to top,
-              rgba(var(--sf-lg-rgb, 244 240 237) / var(--sf-lg-be, 0.96)) 0%,
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-be, 0.96) * 0.92)) calc(var(--sf-lg-he, 82%) * 0.67),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-be, 0.96) * 0.47)) var(--sf-lg-he, 82%),
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sf-lg-be, 0.96) * 0.16)) calc(var(--sf-lg-he, 82%) * 1.16),
+              rgba(var(--sf-lg-rgb, 244 240 237) / var(--sc-cover-light-alpha)) 0%,
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.92)) calc(var(--sf-lg-he, 82%) * 0.67),
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.47)) var(--sf-lg-he, 82%),
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.16)) calc(var(--sf-lg-he, 82%) * 1.16),
               transparent 100%
             );
           }
@@ -1575,28 +1566,6 @@
             inset: 0;
           }
 
-          /* 9 — 壁纸添加/移除动效。
-             添加 = 挂载后整层淡入（含磨砂遮罩）；
-             移除 = React 卸载时克隆一份同材质节点淡出。
-             出场刻意比入场慢：2200ms 长淡出，曲线 cubic-bezier(0.33,1,0.68,1)
-             ——前段缓、末段收，观感"慢慢化开"而非"快速消失"。 */
-          [data-preview-wallpaper] {
-            animation: preview-wallpaper-in 1000ms cubic-bezier(0.22, 1, 0.36, 1) both;
-          }
-
-          [data-preview-wallpaper].preview-wallpaper-out {
-            animation: preview-wallpaper-out 2200ms cubic-bezier(0.33, 1, 0.68, 1) both;
-            pointer-events: none;
-          }
-
-          @keyframes preview-wallpaper-in {
-            from { opacity: 0; }
-          }
-
-          @keyframes preview-wallpaper-out {
-            to { opacity: 0; }
-          }
-
           /* 管理菜单左侧卡片跟创建实例卡同一套雾面和边缘光。
              不画 1px 内描边：zoom 后会被拉成细线。也不外扩投影，避免圆角外裁出深色断层。 */
           .manage-panel-surface aside .motion-instance-card,
@@ -1666,44 +1635,6 @@
           Array.from(doc.querySelectorAll(".ios-floating-menu")).find((node) =>
             node.textContent.includes("背景设置")
           );
-
-        let wallpaperStyleDoc = null;
-        let wallpaperStyleNode = null;
-        let wallpaperStyleObserver = null;
-        const installWallpaperStyleObserver = (doc, wallpaper) => {
-          if (wallpaperStyleDoc === doc && wallpaperStyleNode === wallpaper) return;
-          if (wallpaperStyleObserver) wallpaperStyleObserver.disconnect();
-          wallpaperStyleDoc = doc;
-          wallpaperStyleNode = wallpaper;
-          wallpaperStyleObserver = null;
-          const view = doc && doc.defaultView;
-          if (!view || !wallpaper || typeof view.MutationObserver !== "function") return;
-          wallpaperStyleObserver = new view.MutationObserver(() => {
-            const root = doc.querySelector("#root > div");
-            if (root) markWallpaper(doc, root);
-          });
-          wallpaperStyleObserver.observe(wallpaper, {
-            attributes: true,
-            attributeFilter: ["style"],
-          });
-        };
-
-        const markWallpaper = (doc, root) => {
-          const wallpaper = Array.from(root.querySelectorAll("div.fixed.inset-0.z-0")).find(
-            (node) => node.style.backgroundImage
-          );
-          if (!wallpaper) {
-            installWallpaperStyleObserver(doc, null);
-            return null;
-          }
-
-          if (!wallpaper.hasAttribute("data-preview-wallpaper")) wallpaper.setAttribute("data-preview-wallpaper", "");
-          if (wallpaper.style.getPropertyValue("--preview-wallpaper-image") !== wallpaper.style.backgroundImage) {
-            wallpaper.style.setProperty("--preview-wallpaper-image", wallpaper.style.backgroundImage);
-          }
-          installWallpaperStyleObserver(doc, wallpaper);
-          return wallpaper;
-        };
 
         const addWallpaperBlurControl = (doc, wallpaper) => {
           const panel = getBackgroundPanel(doc);
@@ -1833,50 +1764,14 @@
           setWallpaperBlur(doc, wallpaperBlur);
         };
 
-        let previewThemeToneDoc = null;
-        let previewThemeTone = null;
-        const themeWashAnimations = new WeakMap();
-        const playThemeWash = (doc, tone) => {
-          const view = doc.defaultView;
-          if (!doc.body || !view || view.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-          let wash = doc.getElementById("preview-theme-wash");
-          if (!wash) {
-            wash = doc.createElement("div");
-            wash.id = "preview-theme-wash";
-            wash.className = "preview-theme-wash";
-            wash.setAttribute("aria-hidden", "true");
-            doc.body.appendChild(wash);
-          }
-
-          themeWashAnimations.get(wash)?.cancel();
-          if (typeof wash.animate !== "function") return;
-          wash.style.backgroundColor = tone === "light" ? "rgb(var(--app-light-surface-rgb, 240 236 232))" : "#1a1625";
-          themeWashAnimations.set(wash, wash.animate(
-            [{ opacity: 0.12 }, { opacity: 0 }],
-            {
-              duration: 220,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-            },
-          ));
-        };
-
         const syncLightMode = (doc, root) => {
-          const isLight = root.dataset.themeTone === "light";
-          const nextTone = isLight ? "light" : "dark";
-          const toneChanged =
-            previewThemeToneDoc === doc &&
-            previewThemeTone !== null &&
-            previewThemeTone !== nextTone;
-          previewThemeToneDoc = doc;
-          previewThemeTone = nextTone;
+          const mode = root.dataset.themeMode || root.dataset.themeTone;
+          const isLight = mode === "light";
 
           if (isLight && doc.body.dataset.previewLight !== "true") doc.body.dataset.previewLight = "true";
           else if (!isLight && doc.body.hasAttribute("data-preview-light")) delete doc.body.dataset.previewLight;
 
-          // 黑夜模式 = 深底且无动态光效容器（动态模式才有 ambient-glow-container）
-          const isDynamic = !!doc.querySelector(".ambient-glow-container");
-          const isDarkNight = !isLight && !isDynamic;
+          const isDarkNight = mode === "dark";
           if (isDarkNight && doc.body.dataset.previewDarkMode !== "true") doc.body.dataset.previewDarkMode = "true";
           else if (!isDarkNight && doc.body.hasAttribute("data-preview-dark-mode")) delete doc.body.dataset.previewDarkMode;
 
@@ -1891,7 +1786,6 @@
             if (output && output.className !== outputClass) output.className = outputClass;
           }
 
-          if (toneChanged) playThemeWash(doc, nextTone);
         };
 
         // —— 卡片左右两侧渐进模糊 ——
@@ -2001,7 +1895,7 @@
             if (!d || !d.body) return;
             const root = d.querySelector("#root > div");
             if (root) {
-              addWallpaperBlurControl(d, markWallpaper(d, root));
+              addWallpaperBlurControl(d, root.querySelector(":scope > [data-preview-wallpaper]"));
               installEdgeBlurScrollSync(d);
               ensureCardNoise(d);
               ensureCardRevealStructure(d);
@@ -2020,18 +1914,6 @@
             sfHeavyRaf = 0;
             runHeavy(sfHeavyDoc);
           });
-        };
-
-        // —— 壁纸移除动效：React 卸载壁纸节点时克隆一份淡出。
-        // 克隆保留 data-preview-wallpaper 属性，::before 磨砂层与 ::after 遮罩随整层一起淡出。
-        const fadeOutWallpaper = (doc, node) => {
-          const previous = doc.getElementById("preview-wallpaper-fade-out");
-          if (previous) previous.remove();
-          const clone = node.cloneNode(false);
-          clone.id = "preview-wallpaper-fade-out";
-          clone.classList.add("preview-wallpaper-out");
-          doc.body.appendChild(clone);
-          setTimeout(() => { if (clone.isConnected) clone.remove(); }, 2300);
         };
 
         // —— 噪点层注入：v6 参数（强度 3%），幂等重建。
@@ -2080,7 +1962,7 @@
             if (!accordion || accordionIndex < 2) return;
 
             const subtitle = contentChildren[accordionIndex - 2];
-            const detailList = accordion.querySelector('.motion-accordion-inner > div');
+            const detailList = accordion.querySelector('.instance-card-drawer__details');
             if (!detailList) return;
 
             const detailHeight = Math.ceil(detailList.scrollHeight || 0);
@@ -2609,12 +2491,10 @@
 
           syncLightMode(doc, root);
           installThemeRootObserver(doc, root);
-          installThemeIntentCapture(doc);
           // 仅保留防闪标注与即时正确性步骤：
           // 主题 dataset（syncLightMode）、壁纸标注、面板/预设 tick。
           // 其余全部进 rAF 慢活（scheduleSfHeavy），切换过渡的多批渲染
           // 不再每批都做面板扫描/控件绑定/噪声层写入等重复工作。
-          markWallpaper(doc, root);
           ensureTuningPanel(doc);
           wireTuningPanelLongPress(doc);
           scheduleSfHeavy(doc);
@@ -3044,85 +2924,16 @@
 
         // —— 主题联动：三套独立工作区固定切换，目标模式没有历史时也会
         // 使用自己的默认副本，绝不继续沿用上一模式的 vals。
-        let sfAppliedTheme = null;
-        let sfAppliedThemeDoc = null;
-        let sfPendingTheme = null;
-        let sfPendingThemeUntil = 0;
-        let sfPendingThemeDoc = null;
-        let sfPendingThemeTimer = 0;
-        let sfPendingThemeTimerView = null;
-        const clearSfPendingTheme = () => {
-          if (sfPendingThemeTimer && sfPendingThemeTimerView) {
-            sfPendingThemeTimerView.clearTimeout(sfPendingThemeTimer);
-          }
-          sfPendingTheme = null;
-          sfPendingThemeUntil = 0;
-          sfPendingThemeDoc = null;
-          sfPendingThemeTimer = 0;
-          sfPendingThemeTimerView = null;
-        };
         const sfThemeModeOf = (doc) => {
-          const b = doc.body;
-          if (!b) return null;
-          if (b.dataset.previewLight !== undefined) return "light";
-          if (b.dataset.previewDarkMode !== undefined) return "dark";
-          return "dynamic";
+          const root = doc.querySelector("#root > div");
+          const mode = root?.dataset.themeMode || root?.dataset.themeTone;
+          return SF_MODE_ORDER.includes(mode) ? mode : "dynamic";
         };
         const sfThemeTick = (doc) => {
           const panel = doc.querySelector(".preview-tuning-panel");
           if (!panel || typeof panel.__sfSwitchMode !== "function") return;
           const mode = sfThemeModeOf(doc);
-          if (!mode) return;
-          if (sfAppliedThemeDoc !== doc) {
-            sfAppliedThemeDoc = doc;
-            sfAppliedTheme = null;
-            if (sfPendingThemeDoc !== doc) clearSfPendingTheme();
-          }
-          if (sfPendingTheme && sfPendingThemeDoc === doc) {
-            if (mode === sfPendingTheme) {
-              clearSfPendingTheme();
-            } else if (Date.now() < sfPendingThemeUntil) {
-              return;
-            } else {
-              clearSfPendingTheme();
-            }
-          }
-          if (mode === sfAppliedTheme && panel.__sfMode === mode) return;
-          sfAppliedTheme = mode;
-          panel.__sfSwitchMode(mode);
-        };
-
-        let sfThemeSwitchTimer = 0;
-        const beginSfThemeSwitch = (doc, mode) => {
-          if (!SF_MODE_ORDER.includes(mode)) return;
-          const panel = doc.querySelector(".preview-tuning-panel");
-          const actualMode = sfThemeModeOf(doc);
-          if (actualMode === mode && (!panel || panel.__sfMode === mode)) return;
-          clearSfPendingTheme();
-          sfPendingTheme = mode;
-          sfPendingThemeUntil = Date.now() + 1500;
-          sfPendingThemeDoc = doc;
-          const view = doc.defaultView;
-          if (!view) return;
-          sfPendingThemeTimerView = view;
-          sfPendingThemeTimer = view.setTimeout(() => {
-            sfPendingThemeTimer = 0;
-            sfPendingThemeTimerView = null;
-            if (sfPendingThemeDoc !== doc || sfPendingTheme !== mode) return;
-            sfPendingTheme = null;
-            sfPendingThemeUntil = 0;
-            sfPendingThemeDoc = null;
-            const root = doc.querySelector("#root > div");
-            if (!root) return;
-            syncLightMode(doc, root);
-            ensureTuningPanel(doc);
-          }, 1550);
-          doc.documentElement.classList.add("preview-theme-switching");
-          if (sfThemeSwitchTimer) view.clearTimeout(sfThemeSwitchTimer);
-          sfThemeSwitchTimer = view.setTimeout(() => {
-            sfThemeSwitchTimer = 0;
-            doc.documentElement.classList.remove("preview-theme-switching");
-          }, 240);
+          if (panel.__sfMode !== mode) panel.__sfSwitchMode(mode);
         };
 
         const ensureTuningPanel = (doc) => {
@@ -3791,10 +3602,8 @@
         let activeObserver = null;
         let observedThemeRoot = null;
         let activeThemeObserver = null;
-        let themeIntentDoc = null;
 
-        // 白天/黑夜互切通常只改变根节点 class，不产生 childList 事件。
-        // 单独监听这一处属性，避免给整棵树开启 attributes 造成新的高频负担。
+        // 基础与暗夜的前景色相同，切换时根节点 class 可能不变。
         const installThemeRootObserver = (currentDoc, root) => {
           const view = currentDoc && currentDoc.defaultView;
           const nextRoot = root || currentDoc?.querySelector("#root > div");
@@ -3809,57 +3618,7 @@
             syncLightMode(currentDoc, liveRoot);
             ensureTuningPanel(currentDoc);
           });
-          activeThemeObserver.observe(nextRoot, { attributes: true, attributeFilter: ["class"] });
-        };
-
-        // 在 React 的 click 处理器之前仅记录明确目标并暂停昂贵过渡；
-        // 工作区等真实 DOM 确认模式后再同步，避免旧背景混入新预设一帧。
-        const installThemeIntentCapture = (currentDoc) => {
-          if (!currentDoc || themeIntentDoc === currentDoc) return;
-          themeIntentDoc = currentDoc;
-          currentDoc.addEventListener("click", (event) => {
-            const target = event.target && event.target.nodeType === 1 ? event.target : null;
-            const button = target && target.closest("button");
-            const menu = button && button.closest(".ios-floating-menu");
-            if (!button || !menu || !menu.textContent.includes("背景设置")) return;
-            const label = button.textContent.replace(/\s+/g, "");
-            let mode = null;
-            if (label === "基础") mode = "dynamic";
-            else if (label === "自定义") {
-              clearSfPendingTheme();
-              const view = currentDoc.defaultView;
-              if (view) {
-                currentDoc.documentElement.classList.add("preview-theme-switching");
-                if (sfThemeSwitchTimer) view.clearTimeout(sfThemeSwitchTimer);
-                sfThemeSwitchTimer = view.setTimeout(() => {
-                  sfThemeSwitchTimer = 0;
-                  currentDoc.documentElement.classList.remove("preview-theme-switching");
-                }, 240);
-              }
-              return;
-            }
-            else if (label === "暗夜") mode = "dark";
-            else if (label === "白天") mode = "light";
-            if (mode) beginSfThemeSwitch(currentDoc, mode);
-          }, true);
-        };
-
-        // 壁纸移除检测：节点可能作为整棵子树被摘除，需深入查找；
-        // 若移除后 #root 里仍有壁纸节点（含刚挂载还未打标注的），说明是 React 换图/重挂载，跳过以免飘幽灵。
-        const handleWallpaperRemovals = (mutations, currentDoc) => {
-          if (currentDoc.querySelector('#root [data-preview-wallpaper], #root div.fixed.inset-0.z-0[style*="background-image"]')) return;
-          for (const m of mutations) {
-            for (const node of m.removedNodes) {
-              if (node.nodeType !== 1 || node.id === "preview-wallpaper-fade-out") continue;
-              const target = node.matches("[data-preview-wallpaper]")
-                ? node
-                : node.querySelector("[data-preview-wallpaper]");
-              if (target) {
-                fadeOutWallpaper(currentDoc, target);
-                return;
-              }
-            }
-          }
+          activeThemeObserver.observe(nextRoot, { attributes: true, attributeFilter: ["data-theme-mode", "data-theme-tone"] });
         };
 
         const isProductMutation = (mutation) => {
@@ -3887,7 +3646,6 @@
           const mo = new view.MutationObserver((mutations) => {
             const currentDoc = frame.contentDocument;
             if (!currentDoc) return;
-            handleWallpaperRemovals(mutations, currentDoc);
             if (mutations.some(isProductMutation)) annotatePreview(currentDoc);
           });
           mo.observe(d.body, {
@@ -3929,8 +3687,6 @@
           sfHeavyRaf = 0;
           edgeBlurRaf = 0;
           edgeBlurScrollDoc = null;
-          sfThemeSwitchTimer = 0;
-          clearSfPendingTheme();
           injectPreview();
           setTimeout(injectPreview, 300);
           setTimeout(injectPreview, 1200);

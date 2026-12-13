@@ -14,6 +14,7 @@ import {
   humanizeNativeError,
   type DiagnosticContext,
 } from "../../lib/native-errors";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 interface Props {
   instance: TavernInstance | null;
@@ -154,6 +155,7 @@ export function InstanceMaintenancePanel({ instance, isOpen, onClose, onClosingC
         closing ? "animate-clone-panel-exit" : "animate-clone-panel", glassBg, isLight && "is-light")}
       style={{ zIndex: LAYERS.DIALOG_SURFACE, top: "50%", left: "50%", transform: "translate(-50%, -50%)",
         width: "min(460px, calc(var(--ui-vw, 100vw) - 2rem))", maxHeight: "min(calc(var(--ui-vh, 100vh) * 0.84), calc(var(--ui-dvh, 100dvh) - 3rem))" }}>
+      <SurfaceBackdrop />
       <header className="flex items-center justify-between gap-3 px-5 h-14 flex-shrink-0">
         <div className="min-w-0">
           <h2 className={cn("text-sm font-semibold", text)}>实例维护</h2>
@@ -167,9 +169,9 @@ export function InstanceMaintenancePanel({ instance, isOpen, onClose, onClosingC
         </div>
       </header>
       <div className="flex justify-center px-5 pb-3 flex-shrink-0">
-        <div className="ios-choice-control flex gap-1">
+        <div className="ios-choice-track" role="group" aria-label="维护视图">
           {(["scan", "recovery"] as const).map(view => <button key={view} type="button" disabled={busy}
-            aria-pressed={tab === view} className={cn(control, tab === view && (isLight ? "bg-black/10" : "bg-white/10"))}
+            aria-pressed={tab === view} className="ios-choice-control motion-control h-8 whitespace-nowrap px-3 text-[11px] disabled:pointer-events-none disabled:opacity-40"
             onClick={() => { setTab(view); void refresh(view); }}>{view === "scan" ? "待处理" : "恢复记录"}</button>)}
         </div>
       </div>

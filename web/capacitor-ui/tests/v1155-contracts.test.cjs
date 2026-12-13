@@ -57,6 +57,32 @@ function loadTsModule(relativePath, globals = {}, cache = new Map()) {
   return compiledModule.exports;
 }
 
+test("remote checks share pending pings and discard late results after switching targets", async () => {
+  const { createRemoteStatusPoll } = loadTsModule("src/lib/remote-status.ts");
+  const target = { id: "a", url: "https://old.example", username: "" };
+  let instances = [{ ...target, type: "remote", status: "offline" }];
+  let updates = 0;
+  const update = apply => { instances = apply(instances); updates++; };
+  const pings = [];
+  const first = createRemoteStatusPoll([target], () => new Promise(resolve => pings.push(resolve)), update);
+  const timer = first.check();
+  const pull = first.check();
+  assert.equal(pings.length, 1);
+  first.invalidate();
+  const changed = { ...target, url: "https://new.example" };
+  instances = [{ ...instances[0], url: changed.url }];
+  const next = createRemoteStatusPoll([changed], async () => ({ online: true }), update);
+  await next.check();
+  pings[0]({ online: false });
+  await Promise.all([timer, pull]);
+  assert.equal(updates, 1);
+  assert.equal(instances[0].status, "online");
+  const unchanged = instances;
+  await next.check();
+  assert.equal(updates, 2);
+  assert.equal(instances, unchanged);
+});
+
 test("instance-persistence validates maxOldSpaceSizeMb (0 or 512-16384 integer)", () => {
   const persistence = loadTsModule("src/lib/instance-persistence.ts");
   assert.equal(persistence.normalizeMaxOldSpaceSizeMb(undefined), 0);
@@ -137,9 +163,9 @@ test("onboarding-mode postMessage helpers handle capacitor/custom schemes and pr
   assert.equal(webMode.isAllowedOnboardingMessageOrigin("null", webLoc), false);
 });
 
-test("v1.15.5 UI and route contracts remain intact across modals, onboarding, and port preservation", () => {
+test("UI and route contracts remain intact across modals, onboarding, and port preservation", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  assert.equal(pkg.version, "1.15.5");
+  assert.equal(pkg.version, "1.15.6");
 
   const onboardingSession = fs.readFileSync(
     path.join(ROOT, "src/components/onboarding/OnboardingSession.tsx"),

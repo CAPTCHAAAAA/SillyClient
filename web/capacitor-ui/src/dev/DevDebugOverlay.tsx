@@ -4,6 +4,7 @@ import { X, Wrench } from "lucide-react";
 import { cn } from "../lib/utils";
 import { reportGlobalError } from "../lib/global-error-store";
 import type { LauncherDevHost } from "../types";
+import "./dev-dock.css";
 import {
   DEV_ALL_PREVIEW_INSTANCE_IDS,
   DEV_DEMO_RUNNING_INSTANCES,

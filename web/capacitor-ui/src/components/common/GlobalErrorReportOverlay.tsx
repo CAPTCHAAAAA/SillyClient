@@ -24,9 +24,11 @@ import {
   submitDiagnosticReportViaDraft,
 } from "../../lib/submit-diagnostic-report";
 import { cn } from "../../lib/utils";
+import { observePanelHeight } from "../../lib/panel-dissolve";
 import { ActionButton } from "./ActionButton";
 import { LayerBackdrop } from "./LayerBackdrop";
 import { TerminalWell } from "./TerminalWell";
+import { SurfaceBackdrop } from "./SurfaceBackdrop";
 
 const OVERLAY_EXIT_MS = 300;
 
@@ -85,14 +87,10 @@ export function GlobalErrorReportOverlay({
   const [deduplicated, setDeduplicated] = useState(false);
   const [failureReason, setFailureReason] = useState<string | null>(null);
   const [isShaking, setIsShaking] = useState(false);
-  const [stackHeight, setStackHeight] = useState<number | null>(null);
   const [bodyFade, setBodyFade] = useState({ top: false, bottom: false });
 
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stackRafRef = useRef<number | null>(null);
-  const prevSubmittedRef = useRef(false);
   const requestEpochRef = useRef(0);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const stackContainerRef = useRef<HTMLDivElement>(null);
@@ -121,18 +119,8 @@ export function GlobalErrorReportOverlay({
         clearTimeout(shakeTimerRef.current);
         shakeTimerRef.current = null;
       }
-      if (stackTimerRef.current) {
-        clearTimeout(stackTimerRef.current);
-        stackTimerRef.current = null;
-      }
-      if (stackRafRef.current !== null) {
-        cancelAnimationFrame(stackRafRef.current);
-        stackRafRef.current = null;
-      }
-      prevSubmittedRef.current = false;
       setIsClosing(false);
       setIsShaking(false);
-      setStackHeight(null);
       setBodyFade({ top: false, bottom: false });
       setRenderedEntry(activeError);
       requestEpochRef.current += 1;
@@ -160,8 +148,6 @@ export function GlobalErrorReportOverlay({
   useEffect(() => () => {
     if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
-    if (stackTimerRef.current) clearTimeout(stackTimerRef.current);
-    if (stackRafRef.current !== null) cancelAnimationFrame(stackRafRef.current);
   }, []);
 
   const handleDismiss = useCallback(() => {
@@ -190,33 +176,10 @@ export function GlobalErrorReportOverlay({
   const isSubmitted = phase === "submitted";
 
   useLayoutEffect(() => {
-    if (!renderedEntry) return;
-    const wasSubmitted = prevSubmittedRef.current;
-    prevSubmittedRef.current = isSubmitted;
-    if (wasSubmitted === isSubmitted) return;
-
+    const stack = stackContainerRef.current;
     const targetEl = isSubmitted ? submittedFaceRef.current : formFaceRef.current;
-    if (!targetEl) {
-      setStackHeight(null);
-      return;
-    }
-
-    if (stackTimerRef.current) clearTimeout(stackTimerRef.current);
-    if (stackRafRef.current !== null) cancelAnimationFrame(stackRafRef.current);
-
-    stackRafRef.current = requestAnimationFrame(() => {
-      stackRafRef.current = null;
-      const height = targetEl.offsetHeight;
-      if (height > 0) {
-        setStackHeight(Math.ceil(height));
-        stackTimerRef.current = setTimeout(() => {
-          stackTimerRef.current = null;
-          setStackHeight(null);
-        }, 820);
-      } else {
-        setStackHeight(null);
-      }
-    });
+    if (!renderedEntry || !stack || !targetEl) return;
+    return observePanelHeight(stack, targetEl);
   }, [renderedEntry?.id, isSubmitted]);
 
   const syncBodyFade = useCallback(() => {
@@ -240,7 +203,7 @@ export function GlobalErrorReportOverlay({
     observer.observe(node);
     Array.from(node.children).forEach((child) => observer.observe(child));
     return () => observer.disconnect();
-  }, [renderedEntry?.id, isSubmitted, stackHeight, phase, syncBodyFade]);
+  }, [renderedEntry?.id, isSubmitted, phase, syncBodyFade]);
 
   const selectedFrequencyLabel = frequency
     ? FREQUENCY_OPTIONS.find((item) => item.id === frequency)?.label ?? null
@@ -277,9 +240,6 @@ export function GlobalErrorReportOverlay({
           response.reportId,
           response.deliveryMode
         );
-        if (stackContainerRef.current) {
-          setStackHeight(stackContainerRef.current.offsetHeight);
-        }
         setReportId(displayId);
         setReportUrl(response.reportUrl ?? null);
         setDeliveryMode(response.deliveryMode ?? null);
@@ -377,6 +337,7 @@ export function GlobalErrorReportOverlay({
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        <SurfaceBackdrop />
         {/* 顶栏：统一 NewInstanceWizardModal h-12 border-b + LaunchConsole 标题/副标签格局 */}
         <div
           className={cn(
@@ -437,11 +398,6 @@ export function GlobalErrorReportOverlay({
             <div
               ref={stackContainerRef}
               className="motion-panel-stack"
-              style={
-                stackHeight !== null
-                  ? { height: `${stackHeight}px` }
-                  : { overflow: "visible" }
-              }
             >
               {/* 表单视图 */}
               <div
@@ -524,7 +480,7 @@ export function GlobalErrorReportOverlay({
                             prev === option.id ? null : option.id
                           )
                         }
-                        className="ios-choice-control motion-control flex items-center justify-center py-2 text-xs font-medium transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        className="ios-choice-control motion-control flex items-center justify-center py-2 text-xs font-medium"
                       >
                         {option.label}
                       </button>

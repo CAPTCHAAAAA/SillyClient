@@ -13,6 +13,7 @@ import {
   type DiagnosticContext,
 } from "../../lib/native-errors";
 import type { TavernInstance } from "../../types";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface UnlockInstanceModalProps {
   instance: TavernInstance | null;
@@ -149,6 +150,7 @@ export const UnlockInstanceModal: React.FC<UnlockInstanceModalProps> = ({
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        <SurfaceBackdrop />
         {/* 顶部标题栏 */}
         <div
           className="flex items-center justify-between px-5 h-12 flex-shrink-0"

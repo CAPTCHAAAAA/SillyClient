@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BgMode, ThemeStyle } from "../types";
+
+function opacityFade(element: HTMLElement | null) {
+  return element?.getAnimations?.().find(
+    animation => "transitionProperty" in animation && animation.transitionProperty === "opacity",
+  );
+}
 
 export function useBackgroundMode() {
   const [bgMode, setBgMode] = useState<BgMode>(() => {
@@ -17,7 +23,46 @@ export function useBackgroundMode() {
     return "dark";
   });
   const [dynamicPaused, setDynamicPaused] = useState(false);
-  const themeSwitchFrame = useRef<number | null>(null);
+  const themeMode: "dynamic" | ThemeStyle = bgMode === "dynamic" ? "dynamic" : themeStyle;
+  const ambientRef = useRef<HTMLDivElement>(null);
+  const [ambientHidden, setAmbientHidden] = useState(bgMode !== "dynamic");
+  const ambientPaused = dynamicPaused || (bgMode !== "dynamic" && ambientHidden);
+
+  // Keep the original drift alive through a fade, even if the user reverses it.
+  useEffect(() => {
+    if (bgMode === "dynamic") {
+      setAmbientHidden(false);
+      return;
+    }
+    let current = true;
+    const finish = () => { if (current) setAmbientHidden(true); };
+    const fade = opacityFade(ambientRef.current);
+    if (fade) fade.finished.then(finish, finish);
+    else finish();
+    return () => { current = false; };
+  }, [bgMode]);
+
+  const wallpaperRef = useRef<HTMLDivElement>(null);
+  const [wallpaper, setWallpaper] = useState<{ url: string; removing: boolean } | null>(null);
+  const wallpaperUrl = wallpaper?.url ?? null;
+  const customWallpaperUrl = wallpaper?.removing ? null : wallpaperUrl;
+  const setCustomWallpaperUrl = (url: string | null) => {
+    setWallpaper(current => url ? { url, removing: false } : current && { ...current, removing: true });
+  };
+
+  // Keep the same image until its actual fade finishes, including a reversed
+  // transition. Reduced motion has no transition to wait for.
+  useEffect(() => {
+    if (!wallpaper?.removing) return;
+    const finish = () => setWallpaper(current => current === wallpaper ? null : current);
+    const fade = opacityFade(wallpaperRef.current);
+    if (fade) fade.finished.then(finish, finish);
+    else finish();
+  }, [wallpaper]);
+
+  useEffect(() => {
+    if (wallpaperUrl) return () => URL.revokeObjectURL(wallpaperUrl);
+  }, [wallpaperUrl]);
 
   useEffect(() => {
     document.documentElement.classList.add("dark");
@@ -30,26 +75,8 @@ export function useBackgroundMode() {
     } catch {}
   }, [bgMode, themeStyle]);
 
-  useEffect(() => () => {
-    if (themeSwitchFrame.current !== null) window.cancelAnimationFrame(themeSwitchFrame.current);
-  }, []);
-
-  const switchThemeMode = useCallback((apply: () => void, shedAmbient = false) => {
-    if (themeSwitchFrame.current !== null) window.cancelAnimationFrame(themeSwitchFrame.current);
-    const shedAmbientFirst = shedAmbient && bgMode === "dynamic" && themeStyle === "light";
-    if (!shedAmbientFirst) {
-      document.querySelector(".ambient-glow-container")?.classList.remove("is-shedding");
-      apply();
-      return;
-    }
-    document.querySelector(".ambient-glow-container")?.classList.add("is-shedding");
-    themeSwitchFrame.current = window.requestAnimationFrame(() => {
-      themeSwitchFrame.current = window.requestAnimationFrame(() => {
-        themeSwitchFrame.current = null;
-        apply();
-      });
-    });
-  }, [bgMode, themeStyle]);
-
-  return { bgMode, setBgMode, themeStyle, setThemeStyle, dynamicPaused, setDynamicPaused, switchThemeMode };
+  return {
+    themeMode, bgMode, setBgMode, themeStyle, setThemeStyle, dynamicPaused, setDynamicPaused,
+    ambientRef, ambientPaused, wallpaperRef, wallpaperUrl, customWallpaperUrl, setCustomWallpaperUrl,
+  };
 }

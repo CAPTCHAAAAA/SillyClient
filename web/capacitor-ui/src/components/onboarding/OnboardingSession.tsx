@@ -11,6 +11,7 @@ import { MENU_GLASS_FILTER, menuShellBackground } from "../../lib/menu-surface";
 import { reportGlobalError } from "../../lib/global-error-store";
 import { ActionButton } from "../common/ActionButton";
 import { LayerBackdrop } from "../common/LayerBackdrop";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 interface OnboardingSessionProps extends Omit<OnboardingSeed, "sessionId"> {
   onComplete: () => void;
@@ -193,7 +194,7 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
       >
         <LayerBackdrop zIndex={1001} />
         <div
-          className={`ios-task-surface reading-flat-surface relative w-full max-w-xs rounded-3xl p-6 ${isLight ? "text-[#1a1625]/80" : "text-white/80"}`}
+          className={`ios-task-surface reading-flat-surface relative w-full max-w-xs rounded-3xl p-6 ${isLight ? "is-light text-[#1a1625]/80" : "text-white/80"}`}
           style={{
             zIndex: 1002,
             background: menuShellBackground(isLight, seed.bgMode === "dynamic"),
@@ -201,6 +202,7 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
             WebkitBackdropFilter: MENU_GLASS_FILTER,
           }}
         >
+          <SurfaceBackdrop />
           <div role="status" className="text-sm font-medium">
             {status === "error" ? "引导暂时没有打开" : "正在准备使用引导…"}
           </div>

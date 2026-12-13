@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { LAYERS } from "../../constants/layers";
 import { LayerBackdrop } from "../common/LayerBackdrop";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface VersionDropdownMenuProps {
   isOpen: boolean;
@@ -78,6 +79,7 @@ export const VersionDropdownMenu: React.FC<VersionDropdownMenuProps> = ({
           transformOrigin: "bottom center",
         }}
       >
+        <SurfaceBackdrop />
         {options.map((opt, optionIndex) => (
           <button
             key={opt.value}

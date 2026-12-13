@@ -113,13 +113,24 @@ select:focus-visible {
   /* 全局悬停反馈统一节拍：前段快速响应，后段柔和落稳，消除跨组件快慢不一与硬切。 */
   --motion-hover: 500ms;
   --motion-hover-ease: var(--motion-ease-out);
-  /* 状态切换溶解。两端都减速，不能用 --motion-ease-out，那个前段就冲完了。 */
+  /* 状态切换：选中底、字色、面板高度和内容共用同一条两端减速曲线。 */
   --motion-dissolve: 780ms;
   --motion-dissolve-ease: cubic-bezier(0.5, 0, 0.2, 1);
-  /* 弹窗进出用同一条曲线，但更短。先显现，再把最后一点位移收回来。 */
-  --motion-present: 440ms;
-  --motion-dismiss: 280ms;
-  --motion-present-ease: var(--motion-dissolve-ease);
+  --motion-switch: var(--motion-dissolve) var(--motion-dissolve-ease);
+  /* 退场在 300ms 的卸载期限前收稳，遮罩与弹层共用透明度曲线。 */
+  --motion-present: 420ms;
+  --motion-dismiss: 275ms;
+  --motion-card-open: 440ms cubic-bezier(0.21, 0.78, 0.22, 1);
+  --motion-card-close: 325ms cubic-bezier(0.42, 0, 0.36, 1);
+  --motion-present-ease: cubic-bezier(0.29, 0.22, 0.26, 1);
+  --motion-dismiss-ease: cubic-bezier(0.36, 0.04, 0.34, 1);
+  --motion-fade-ease: cubic-bezier(0.38, 0, 0.32, 1);
+  --motion-panel-resize: 340ms;
+  --motion-panel-grow: cubic-bezier(0.23, 0.52, 0.22, 1);
+  --motion-panel-collapse: 310ms cubic-bezier(0.39, 0.04, 0.34, 1) 110ms;
+  --motion-face-out: 180ms;
+  --motion-face-in: 290ms;
+  --motion-face-overlap: 140ms;
   --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --transition-fast: var(--motion-fast) var(--motion-ease-out);
   --transition-normal: var(--motion-base) var(--motion-ease-out);
@@ -373,32 +384,6 @@ body::-webkit-scrollbar,
   100% { transform: translate3d(0, 0, 0); }
 }
 
-/* 背景设置面板弹出动画 */
-@keyframes panel-pop-in {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.986);
-  }
-  46% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes panel-pop-out {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.992);
-  }
-}
-
 /* 动态背景暂停控制 */
 .ambient-glow-container {
   position: fixed;
@@ -413,8 +398,90 @@ body::-webkit-scrollbar,
   animation-play-state: paused !important;
 }
 
-.ambient-glow-container.is-shedding {
-  display: none !important;
+@media (prefers-reduced-motion: reduce) {
+  .ambient-glow {
+    animation: none;
+  }
+}
+
+.cover-frozen-plate__ambient > .ambient-glow {
+  position: absolute;
+}
+
+[data-app-backdrop],
+.cover-frozen-plate__wall,
+.cover-frozen-plate__ambient {
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-theme-mode="dynamic"] > [data-app-backdrop="ambient"],
+[data-wallpaper-active] > [data-app-backdrop="image"],
+[data-plate-mode="ambient"] .cover-frozen-plate__ambient,
+[data-plate-mode="wall"] .cover-frozen-plate__wall {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Slide one pre-painted color ramp across each viewport-aligned plane.
+     At either end the entire visible region is exactly the original color. */
+  @supports (background: linear-gradient(90deg in oklch, black, white)) {
+    [data-theme-mode]::before,
+    .cover-frozen-plate__world::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 400%;
+      pointer-events: none;
+      background: linear-gradient(90deg in oklch,
+        rgb(var(--app-light-surface-rgb)) 25%,
+        #1a1625 75%);
+      transform: translate3d(-75%, 0, 0);
+      transition: transform var(--motion-switch);
+    }
+
+    [data-theme-mode]::before {
+      position: fixed;
+    }
+
+    [data-theme-mode="light"]::before,
+    [data-theme-mode="light"] .cover-frozen-plate__world::before {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  [data-app-backdrop],
+  .cover-frozen-plate__wall,
+  .cover-frozen-plate__ambient {
+    transition: opacity var(--motion-switch);
+  }
+
+  .ambient-glow-container,
+  .cover-frozen-plate__ambient {
+    transform: translate3d(-3%, 2%, 0) scale(1.09);
+    transition: opacity var(--motion-switch), transform var(--motion-switch);
+  }
+
+  [data-theme-mode="dynamic"] > .ambient-glow-container,
+  [data-plate-mode="ambient"] .cover-frozen-plate__ambient {
+    transform: none;
+  }
+
+  [data-theme-mode],
+  .surface-backdrop,
+  .cover-frozen-plate,
+  .cover-frozen-plate__world,
+  .surface-backdrop .cover-frozen-plate__veil {
+    transition: background-color var(--motion-switch), color var(--motion-switch);
+  }
+
+  [data-theme-mode] :where(.ios-floating-menu, .console-card, .motion-instance-card, .terminal-well)
+    :where(span, label, div, p, input)[class*="text-"],
+  [data-theme-mode] :where(.terminal-well, .terminal-output, .terminal-command-row, .terminal-prompt),
+  [data-theme-mode] .ios-choice-track,
+  [data-theme-mode] .preview-wallpaper-blur-control :where(output, .preview-blur-track, .preview-blur-fill, .preview-blur-knob) {
+    transition: color var(--motion-switch), background-color var(--motion-switch), box-shadow var(--motion-switch);
+  }
 }
 
 /* 动态壁纸拨杆：比 h-9 略收一档，拨杆比轨道小一圈，填充对齐扁平胶囊。 */
@@ -663,295 +730,80 @@ header span[class*="truncate"] {
   letter-spacing: 0.01em;
 }
 
-/* 壁纸面板入场更柔和 */
-.bg-panel-enter {
-  animation: panel-pop-in var(--motion-present) var(--motion-present-ease) forwards;
+/* 独立缩放，保留居中、拖拽和菜单锚点使用的 transform / translate。 */
+.bg-panel-enter, .bg-panel-exit, .animate-dropdown {
   transform-origin: top center;
 }
 
-.bg-panel-exit {
-  animation: panel-pop-out var(--motion-dismiss) var(--motion-present-ease) forwards;
-  transform-origin: top center;
-  pointer-events: none;
+/* translate(-50%, -50%) 已把面板中心移到布局原点。 */
+.animate-clone-panel, .animate-clone-panel-exit,
+.animate-modal-dialog, .animate-modal-dialog-exit {
+  transform-origin: 0 0;
 }
 
-/* 终端面板动画 */
-@keyframes terminal-enter {
-  0% {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.986);
-  }
-  46% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes terminal-exit {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.992);
-  }
-}
-
-.animate-terminal-enter {
-  animation: terminal-enter var(--motion-present) var(--motion-present-ease) forwards;
-}
-
-.animate-terminal-exit {
-  animation: terminal-exit var(--motion-dismiss) var(--motion-present-ease) forwards;
-  pointer-events: none;
-}
-
-/* 遮罩背景 — 进退场平滑关键帧过渡；退场前置于面板末段前先以 ease-out 散净虚化与压暗，避免面板消失后遮罩滞留 */
-@keyframes overlay-fade-in {
-  0% {
-    opacity: 0;
-    backdrop-filter: blur(0px);
-    -webkit-backdrop-filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    backdrop-filter: blur(var(--overlay-blur, 2px));
-    -webkit-backdrop-filter: blur(var(--overlay-blur, 2px));
-  }
-}
-
-@keyframes overlay-fade-out {
-  0% {
-    opacity: 1;
-    backdrop-filter: blur(var(--overlay-blur, 2px));
-    -webkit-backdrop-filter: blur(var(--overlay-blur, 2px));
-  }
-  100% {
-    opacity: 0;
-    backdrop-filter: blur(0px);
-    -webkit-backdrop-filter: blur(0px);
-  }
+.instance-card-menu {
+  transform-origin: 50% 0;
 }
 
 .overlay-backdrop {
   backdrop-filter: blur(var(--overlay-blur, 2px));
   -webkit-backdrop-filter: blur(var(--overlay-blur, 2px));
-  animation: overlay-fade-in 340ms var(--motion-present-ease) forwards;
+  transition: opacity var(--motion-present) var(--motion-present-ease);
+}
+
+.bg-panel-enter, .animate-terminal-enter, .animate-popover,
+.animate-clone-panel, .animate-manage-panel, .animate-modal-dialog,
+.animate-dropdown, .animate-dropdown-up {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity var(--motion-present) var(--motion-present-ease),
+    scale var(--motion-present) var(--motion-present-ease);
+}
+
+/* 中途关闭时从当前透明度反向过渡，不从 1 重新开始。 */
+.overlay-backdrop.overlay-backdrop-exit,
+.bg-panel-exit, .animate-terminal-exit, .animate-popover-exit,
+.animate-clone-panel-exit, .animate-manage-panel-exit,
+.animate-modal-dialog-exit, .animate-dropdown-up-exit {
+  opacity: 0;
+  scale: 0.987;
+  transition:
+    opacity var(--motion-dismiss) var(--motion-dismiss-ease),
+    scale var(--motion-dismiss) var(--motion-dismiss-ease);
+  pointer-events: none;
 }
 
 .overlay-backdrop.overlay-backdrop-exit {
-  animation: overlay-fade-out calc(var(--motion-dismiss) * 0.78) var(--motion-ease-out) forwards;
-  pointer-events: none;
+  scale: none;
+  /* Keep blocking the page until React removes the fading overlay. */
+  pointer-events: auto;
+  touch-action: none;
 }
 
-/* 菜单弹出动画 */
-@keyframes popover-in {
-  0% {
+@starting-style {
+  .bg-panel-enter, .animate-terminal-enter, .animate-popover,
+  .animate-clone-panel, .animate-manage-panel, .animate-modal-dialog,
+  .animate-dropdown, .animate-dropdown-up {
     opacity: 0;
-    transform: var(--popover-origin, translateY(-50%)) scale(0.986);
-    filter: blur(3px);
+    scale: 0.976;
   }
-  46% {
-    opacity: 1;
-    filter: blur(0);
-  }
-  100% {
-    opacity: 1;
-    transform: var(--popover-origin, translateY(-50%)) scale(1);
-    filter: blur(0);
-  }
-}
 
-.animate-popover {
-  animation: popover-in var(--motion-present) var(--motion-present-ease) forwards;
-}
-
-@keyframes popover-out {
-  0% {
-    opacity: 1;
-    transform: var(--popover-origin, translateY(-50%)) scale(1);
-    filter: blur(0);
-  }
-  100% {
+  .overlay-backdrop:not(.overlay-backdrop-exit) {
     opacity: 0;
-    transform: var(--popover-origin, translateY(-50%)) scale(0.992);
-    filter: blur(3px);
   }
 }
 
-.animate-popover-exit {
-  animation: popover-out var(--motion-dismiss) var(--motion-present-ease) forwards;
-  pointer-events: none;
-}
+@supports not (transition-behavior: allow-discrete) {
+  @keyframes surface-fade-in {
+    from { opacity: 0; }
+  }
 
-/* 克隆面板居中弹出 */
-@keyframes clone-panel-in {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.986);
+  .bg-panel-enter, .animate-terminal-enter, .animate-popover,
+  .animate-clone-panel, .animate-manage-panel, .animate-modal-dialog,
+  .animate-dropdown, .animate-dropdown-up, .overlay-backdrop:not(.overlay-backdrop-exit) {
+    animation: surface-fade-in var(--motion-present) var(--motion-present-ease) both;
   }
-  46% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-.animate-clone-panel {
-  animation: clone-panel-in var(--motion-present) var(--motion-present-ease) forwards;
-}
-
-@keyframes clone-panel-out {
-  0% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.992);
-  }
-}
-
-.animate-clone-panel-exit {
-  animation: clone-panel-out var(--motion-dismiss) var(--motion-present-ease) forwards;
-  pointer-events: none;
-}
-
-/* 管理菜单外层改成全屏居中层后，弹跳动画只缩放不再自带居中位移 */
-@keyframes manage-panel-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.986);
-  }
-  46% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-manage-panel {
-  animation: manage-panel-in var(--motion-present) var(--motion-present-ease) forwards;
-}
-
-@keyframes manage-panel-out {
-  0% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(0.992);
-  }
-}
-
-.animate-manage-panel-exit {
-  animation: manage-panel-out var(--motion-dismiss) var(--motion-present-ease) forwards;
-  pointer-events: none;
-}
-
-/* 阻断对话框轻拟物弹性弹出动画 */
-@keyframes modal-dialog-in {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, calc(-50% + 8px)) scale(0.986);
-  }
-  46% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-.animate-modal-dialog {
-  animation: modal-dialog-in var(--motion-present) var(--motion-present-ease) forwards;
-}
-
-@keyframes modal-dialog-out {
-  0% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, calc(-50% + 6px)) scale(0.992);
-  }
-}
-
-.animate-modal-dialog-exit {
-  animation: modal-dialog-out var(--motion-dismiss) var(--motion-present-ease) forwards;
-  pointer-events: none;
-}
-
-/* 版本下拉菜单弹出 */
-@keyframes dropdown-in {
-  0% {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.986);
-    filter: blur(3px);
-  }
-  46% {
-    opacity: 1;
-    filter: blur(0);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-}
-
-.animate-dropdown {
-  animation: dropdown-in var(--motion-present) var(--motion-present-ease) forwards;
-}
-
-@keyframes dropdown-up-in {
-  0% {
-    opacity: 0;
-    transform: translateY(4px) scale(0.986);
-    filter: blur(3px);
-  }
-  46% {
-    opacity: 1;
-    filter: blur(0);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-}
-
-@keyframes dropdown-up-out {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(3px) scale(0.992);
-    filter: blur(3px);
-  }
-}
-
-.animate-dropdown-up {
-  animation: dropdown-up-in var(--motion-present) var(--motion-present-ease) forwards;
-}
-
-.animate-dropdown-up-exit {
-  animation: dropdown-up-out var(--motion-dismiss) var(--motion-present-ease) forwards;
-  pointer-events: none;
 }
 
 /* 实例卡片材质与硬件加速合成层 */
@@ -1028,10 +880,6 @@ header span[class*="truncate"] {
   pointer-events: none;
 }
 
-.cover-frozen-plate__ambient > .ambient-glow {
-  position: absolute !important;
-}
-
 .cover-frozen-plate__wall {
   position: absolute;
   inset: -20px;
@@ -1048,6 +896,62 @@ header span[class*="truncate"] {
   inset: 0;
   background-color: var(--plate-base, #1a1625);
   opacity: 0;
+}
+
+/* Sample the page scene, never the controls or text behind a floating panel. */
+[data-bg-sampled],
+header.fixed.left-0.right-0.z-50 > .ios-floating-menu[data-bg-sampled] {
+  isolation: isolate;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+header > .ios-floating-menu[data-bg-sampled] {
+  position: relative;
+}
+
+.instance-card-drawer__content[data-bg-sampled] {
+  position: relative;
+  border-radius: 14px;
+}
+
+.surface-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  contain: strict;
+  background: var(--plate-base, #1a1625);
+}
+
+.surface-backdrop .cover-frozen-plate__stage,
+.surface-backdrop .cover-frozen-plate__world {
+  will-change: auto;
+}
+
+.surface-backdrop .cover-frozen-plate__wall {
+  inset: -36px;
+  background-origin: content-box;
+  padding: 36px;
+  transform: none;
+  filter: blur(20px) saturate(1.15);
+}
+
+.surface-backdrop .cover-frozen-plate__veil {
+  opacity: 1;
+  background-color: rgb(24 18 32 / 70%);
+}
+
+.surface-backdrop[data-plate-mode="ambient"] .cover-frozen-plate__veil {
+  background-color: rgb(28 20 32 / 18%);
+}
+
+.is-light > .surface-backdrop .cover-frozen-plate__veil,
+.motion-instance-card.is-light .surface-backdrop .cover-frozen-plate__veil,
+.sc-onboarding.is-light .surface-backdrop .cover-frozen-plate__veil {
+  background-color: rgb(255 254 252 / 76%);
 }
 
 .motion-instance-card.is-expanded {
@@ -1082,69 +986,46 @@ header span[class*="truncate"] {
   transform: none !important;
 }
 
-@property --motion-edge-feather {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes motion-stack-feather {
-  0% {
-    --motion-edge-feather: 24px;
-  }
-  80% {
-    --motion-edge-feather: 14px;
-  }
-  100% {
-    --motion-edge-feather: 0px;
-  }
-}
-
 .motion-panel-stack {
   position: relative;
   overflow: hidden;
-  transition: height var(--motion-dissolve) var(--motion-dissolve-ease);
+  overflow-anchor: none;
+  transition: height var(--motion-switch);
 }
 
-.motion-panel-stack[data-dissolving="true"] {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 calc(100% - var(--motion-edge-feather)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 calc(100% - var(--motion-edge-feather)),
-    transparent 100%
-  );
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  animation: motion-stack-feather var(--motion-dissolve) var(--motion-dissolve-ease) forwards;
+/* The accordion already interpolates its own height. Don't start a second
+   delayed height transition for every ResizeObserver notification. */
+.motion-panel-stack:has(> .motion-panel-face.is-active .motion-accordion[data-resizing]) {
+  transition: none;
+  height: auto !important;
+}
+
+/* 让两页在滑块半程交接，避免两组文字在同一位置同时可见。 */
+@property --panel-presence {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
 }
 
 .motion-panel-face {
-  opacity: 0;
-  transform: translate3d(0, 6px, 0);
-  filter: blur(3px);
+  --panel-presence: 0;
+  opacity: clamp(0, calc(2 * var(--panel-presence) - 1), 1);
+  filter: blur(1px);
   visibility: hidden;
   transition:
-    opacity var(--motion-dissolve) var(--motion-dissolve-ease),
-    transform var(--motion-dissolve) var(--motion-dissolve-ease),
-    filter var(--motion-dissolve) var(--motion-dissolve-ease),
+    --panel-presence var(--motion-switch),
+    filter var(--motion-switch),
     visibility 0s linear var(--motion-dissolve);
 }
 
 .motion-panel-face.is-active {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  filter: blur(0);
+  --panel-presence: 1;
+  filter: none;
   visibility: visible;
   transition-delay: 0s;
 }
 
-/* 高度未知的内容使用 grid 行连续展开，保持原版 3px 轻溶解并仅对底部裁切边缘做柔化，允许中途反向。 */
+/* 结构和内容共用缓动尾段，反向切换沿用当前进度。 */
 .motion-accordion {
   display: grid;
   grid-template-rows: 0fr;
@@ -1153,26 +1034,8 @@ header span[class*="truncate"] {
 }
 
 .motion-accordion:not(.instance-card-drawer) {
-  --motion-edge-feather: 22px;
-  will-change: grid-template-rows, --motion-edge-feather;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 calc(100% - var(--motion-edge-feather)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 calc(100% - var(--motion-edge-feather)),
-    transparent 100%
-  );
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  transition:
-    grid-template-rows 320ms var(--motion-ease-out),
-    --motion-edge-feather 320ms var(--motion-ease-out);
+  transition: grid-template-rows var(--motion-panel-collapse);
 }
 
 .motion-accordion.is-open {
@@ -1180,66 +1043,34 @@ header span[class*="truncate"] {
 }
 
 .motion-accordion:not(.instance-card-drawer).is-open {
-  --motion-edge-feather: 0px;
+  transition: grid-template-rows var(--motion-panel-resize) var(--motion-panel-grow);
 }
 
 .motion-accordion-inner {
   min-height: 0;
   overflow: hidden;
   opacity: 0;
-  transform: translateY(10px);
-  filter: blur(3px);
-  will-change: opacity, transform, filter;
-  transition:
-    opacity 300ms var(--motion-ease-out),
-    transform 360ms var(--motion-ease-out),
-    filter 300ms var(--motion-ease-out);
+  transition: opacity var(--motion-face-out) ease-out;
 }
 
-.motion-accordion.is-open .motion-accordion-inner {
+.motion-accordion:not(.instance-card-drawer) > .motion-accordion-inner {
+  align-self: start;
+  transform-origin: top center;
+  transform: scale(0.92);
+  transition: opacity var(--motion-face-out) ease-out, transform var(--motion-face-out) ease-out;
+}
+
+.motion-accordion:not(.instance-card-drawer).is-open > .motion-accordion-inner {
   opacity: 1;
-  transform: translateY(0);
-  filter: blur(0);
-}
-
-/* 背景设置“界面缩放”展开/收起：对齐 --motion-dissolve (780ms) 溶解曲线与底部边缘羽化 */
-.motion-accordion.bg-ui-scale-accordion {
-  --motion-edge-feather: 22px;
-  overflow: hidden;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  will-change: grid-template-rows, --motion-edge-feather;
+  transform: none;
   transition:
-    grid-template-rows var(--motion-dissolve) var(--motion-dissolve-ease),
-    --motion-edge-feather var(--motion-dissolve) cubic-bezier(0.12, 1, 0.28, 1);
-}
-
-.motion-accordion.bg-ui-scale-accordion.is-open {
-  --motion-edge-feather: 0px;
-  transition:
-    grid-template-rows var(--motion-dissolve) var(--motion-dissolve-ease),
-    --motion-edge-feather var(--motion-dissolve) cubic-bezier(0.72, 0, 0.88, 1);
-}
-
-.motion-accordion.bg-ui-scale-accordion > .motion-accordion-inner {
-  opacity: 0;
-  transform: translateY(10px);
-  filter: blur(3px);
-  transition:
-    opacity var(--motion-dissolve) var(--motion-dissolve-ease),
-    transform var(--motion-dissolve) var(--motion-dissolve-ease),
-    filter var(--motion-dissolve) var(--motion-dissolve-ease);
-}
-
-.motion-accordion.bg-ui-scale-accordion.is-open > .motion-accordion-inner {
-  opacity: 1;
-  transform: translateY(0);
-  filter: blur(0);
+    opacity var(--motion-face-in) var(--motion-fade-ease) var(--motion-face-overlap),
+    transform var(--motion-face-in) var(--motion-fade-ease) var(--motion-face-overlap);
 }
 
 button[aria-controls="bg-ui-scale-panel"] svg {
   transition:
-    transform var(--motion-dissolve) var(--motion-dissolve-ease),
+    transform 300ms var(--motion-present-ease),
     color var(--motion-hover) var(--motion-hover-ease);
 }
 
@@ -1410,23 +1241,7 @@ button[aria-controls="bg-ui-scale-panel"] svg {
 }
 
 .companion-preset__details {
-  display: grid;
-  grid-template-rows: 0fr;
   margin-left: 68px;
-  opacity: 0;
-  transition:
-    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms ease;
-}
-
-.companion-preset[data-enabled="true"] .companion-preset__details {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.companion-preset__details-inner {
-  min-height: 0;
-  overflow: hidden;
 }
 
 .companion-preset__details-body {
@@ -1470,20 +1285,6 @@ button[aria-controls="bg-ui-scale-panel"] svg {
     box-shadow var(--motion-hover) var(--motion-hover-ease),
     opacity var(--motion-hover) var(--motion-hover-ease);
 }
-
-@keyframes menu-row-in {
-  from { opacity: 0; transform: translateY(1px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.motion-menu-list > button {
-  animation: menu-row-in 170ms var(--motion-ease-out) both;
-}
-
-.motion-menu-list > button:nth-of-type(2) { animation-delay: 16ms; }
-.motion-menu-list > button:nth-of-type(3) { animation-delay: 32ms; }
-.motion-menu-list > button:nth-of-type(4) { animation-delay: 48ms; }
-.motion-menu-list > button:nth-of-type(n + 5) { animation-delay: 64ms; }
 
 /* iOS 原生拟真毛玻璃按钮 — 扁平色差 + 边缘高光凹凸质感 */
 .ios-glass-btn {
@@ -1537,6 +1338,7 @@ button[aria-controls="bg-ui-scale-panel"] svg {
   .animate-dropdown-up-exit,
   .motion-menu-list > button {
     animation: none !important;
+    transition: none !important;
   }
 
   .motion-control,
@@ -1546,7 +1348,6 @@ button[aria-controls="bg-ui-scale-panel"] svg {
   .motion-accordion-inner,
   .companion-preset__switch,
   .companion-preset__knob,
-  .companion-preset__details,
   .overlay-backdrop {
     transition-duration: 1ms !important;
   }
@@ -1556,9 +1357,9 @@ button[aria-controls="bg-ui-scale-panel"] svg {
   }
 
   .motion-panel-stack,
-  .motion-panel-stack[data-dissolving="true"],
-  .motion-accordion:not(.instance-card-drawer) {
-    transition: none;
+  .motion-accordion:not(.instance-card-drawer),
+  .motion-accordion:not(.instance-card-drawer) > .motion-accordion-inner {
+    transition: none !important;
     animation: none;
     -webkit-mask-image: none;
     mask-image: none;
@@ -1568,18 +1369,11 @@ button[aria-controls="bg-ui-scale-panel"] svg {
   .motion-panel-face.is-active {
     transform: none;
     filter: none;
-    transition:
-      opacity 120ms var(--motion-ease-out),
-      visibility 0s linear 120ms;
+    transition: none;
   }
 
   .motion-panel-face.is-active {
-    transition-delay: 0s;
-  }
-
-  .ios-choice-track > .ios-choice-control::before {
-    filter: none;
-    transition-duration: 120ms;
+    transition: opacity 120ms var(--motion-ease-out);
   }
 
   .carousel-pagination,
@@ -2080,13 +1874,16 @@ select option {
   box-shadow: none !important;
 }
 
-/* 状态切换：多个按钮接成一条。整条是浅沟槽，选中项沿用原来的内凹，只是更深。
-   选中材质和面板溶解同一条曲线：780ms，两端减速，模糊 3px 淡入淡出，文字保持清晰。
-   外圆角 = 内边距 3px + 内圆角 18px。 */
+/* 用第一格定位整条轨道唯一的内凹底，切换时连同阴影一起滑动。 */
 .ios-choice-track {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
+  --choice-gap: 2px;
+  --choice-fill: rgba(0, 0, 0, 0.16);
+  --choice-shadow: inset 0 1.5px 3.5px rgba(0, 0, 0, 0.22);
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--choice-gap);
   padding: 3px;
   border-radius: 21px;
   background: rgba(255, 255, 255, 0.03);
@@ -2095,14 +1892,14 @@ select option {
 
 .ios-task-surface.is-light .ios-choice-track,
 .ios-floating-menu.is-light .ios-choice-track {
+  --choice-fill: rgba(28, 18, 24, 0.07);
+  --choice-shadow: inset 0 1.5px 3px rgba(28, 18, 24, 0.12);
   background: rgba(28, 18, 24, 0.03);
   box-shadow: inset 0 1px 2px rgba(28, 18, 24, 0.07);
 }
 
 .ios-choice-track > .ios-choice-control {
   position: relative;
-  isolation: isolate;
-  flex: 1 1 0;
   min-width: 0;
   border-radius: 18px !important;
   background-color: transparent !important;
@@ -2125,45 +1922,49 @@ select option {
   box-shadow: none !important;
 }
 
-.ios-choice-track > .ios-choice-control::before {
+.ios-choice-track > .ios-choice-control[aria-pressed] {
+  font-weight: 500;
+  transition: color var(--motion-switch), transform var(--motion-release) var(--motion-ease-release);
+}
+
+.ios-choice-track:has(> [aria-pressed="true"])::before {
   content: "";
   position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
   inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background-color: transparent;
-  box-shadow: none;
-  opacity: 0;
-  filter: blur(3px);
+  border-radius: 18px;
+  background: var(--choice-fill);
+  box-shadow: var(--choice-shadow);
   pointer-events: none;
-  transition:
-    opacity var(--motion-dissolve) var(--motion-dissolve-ease),
-    filter var(--motion-dissolve) var(--motion-dissolve-ease),
-    background-color var(--motion-dissolve) var(--motion-dissolve-ease),
-    box-shadow var(--motion-dissolve) var(--motion-dissolve-ease);
+  transform: translateX(calc(var(--choice-index, 0) * (100% + var(--choice-gap))));
+  transition: transform var(--motion-switch), background-color var(--motion-switch), box-shadow var(--motion-switch);
+}
+
+.ios-choice-track:has(> :nth-child(2)[aria-pressed="true"]) {
+  --choice-index: 1;
+}
+
+.ios-choice-track:has(> :nth-child(3)[aria-pressed="true"]) {
+  --choice-index: 2;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ios-choice-track > .ios-choice-control::before {
-    filter: none;
-    transition-duration: 120ms;
+  .ios-choice-track:has(> [aria-pressed="true"])::before,
+  .ios-choice-track > .ios-choice-control[aria-pressed] {
+    transition: none;
   }
 }
 
-.ios-task-surface .ios-choice-track > .ios-choice-control[aria-pressed="true"]::before,
-.ios-floating-menu .ios-choice-track > .ios-choice-control[aria-pressed="true"]::before {
-  opacity: 1;
-  filter: blur(0);
-  background-color: rgba(0, 0, 0, 0.16);
-  box-shadow: inset 0 1.5px 3.5px rgba(0, 0, 0, 0.22);
-}
-
-.ios-task-surface.is-light .ios-choice-track > .ios-choice-control[aria-pressed="true"]::before,
-.ios-floating-menu.is-light .ios-choice-track > .ios-choice-control[aria-pressed="true"]::before {
-  opacity: 1;
-  filter: blur(0);
-  background-color: rgba(28, 18, 24, 0.07);
-  box-shadow: inset 0 1.5px 3px rgba(28, 18, 24, 0.12);
+@supports not selector(:has(*)) {
+  .ios-choice-track > .ios-choice-control[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--choice-fill);
+    box-shadow: var(--choice-shadow);
+    pointer-events: none;
+  }
 }
 
 .ios-task-surface input.border:focus,
@@ -2210,6 +2011,7 @@ select option {
 .app-settings-list {
   display: grid;
   gap: 5px;
+  container-type: inline-size;
 }
 
 .app-settings-row {
@@ -2229,7 +2031,7 @@ select option {
 
 .app-settings-label {
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.76);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 12.5px;
   font-weight: 620;
   line-height: 1.3;
@@ -2240,7 +2042,7 @@ select option {
 .app-settings-desc {
   overflow: hidden;
   margin-top: 5px;
-  color: rgba(255, 255, 255, 0.31);
+  color: rgba(255, 255, 255, 0.72);
   font-size: 10px;
   font-weight: 420;
   line-height: 1.4;
@@ -2249,11 +2051,11 @@ select option {
 }
 
 .ios-task-surface.is-light .app-settings-label {
-  color: rgba(26, 22, 37, 0.76);
+  color: rgba(26, 22, 37, 0.9);
 }
 
 .ios-task-surface.is-light .app-settings-desc {
-  color: rgba(26, 22, 37, 0.36);
+  color: rgba(26, 22, 37, 0.72);
 }
 
 .app-settings-control,
@@ -2265,6 +2067,27 @@ select option {
 
 .app-settings-actions {
   gap: 7px;
+}
+
+@container (max-width: 230px) {
+  .app-settings-list .app-settings-row {
+    gap: 8px;
+  }
+
+  .app-settings-list .app-settings-row:has(.app-settings-actions) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .app-settings-list .app-settings-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .app-settings-list :is(.app-settings-label, .app-settings-desc) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .app-settings-segment {
@@ -2282,7 +2105,7 @@ select option {
 .app-settings-segment-thumb {
   background: rgba(255, 255, 255, 0.14);
   box-shadow: none;
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--motion-switch);
 }
 
 .ios-task-surface.is-light .app-settings-segment-thumb,
@@ -2293,7 +2116,14 @@ select option {
 
 .app-settings-segment-btn {
   color: rgba(255, 255, 255, 0.46);
-  transition: color var(--motion-hover) var(--motion-hover-ease);
+  transition: color var(--motion-switch);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-settings-segment-thumb,
+  .app-settings-segment-btn {
+    transition: none;
+  }
 }
 
 .app-settings-segment-btn.is-active {
@@ -2570,6 +2400,13 @@ button.flat-capsule {
   box-shadow: none !important;
 }
 
+/* These rows already sit on a sampled surface. A nested backdrop changes
+   its sampling boundary the moment the opening layer reaches opacity 1. */
+:is(.running-console-card__actions, .instance-card-drawer__details) button.flat-capsule {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 button.flat-capsule[aria-pressed="true"] {
   background: rgba(255, 255, 255, 0.12) !important;
 }
@@ -2630,12 +2467,12 @@ button.flat-capsule:active:not(:disabled) {
   border-color: transparent !important;
 }
 
-.manage-panel-surface .ios-choice-track > .ios-choice-control[aria-pressed="true"]::before {
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+.manage-panel-surface .ios-choice-track {
+  --choice-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
-.manage-panel-surface.is-light .ios-choice-track > .ios-choice-control[aria-pressed="true"]::before {
-  box-shadow: inset 0 1px 2px rgba(28, 18, 24, 0.1);
+.manage-panel-surface.is-light .ios-choice-track {
+  --choice-shadow: inset 0 1px 2px rgba(28, 18, 24, 0.1);
 }
 
 /* 管理菜单悬停跟控制岛、实例菜单一样：只走字色，对齐 --motion-hover，不缩放、不改底。 */

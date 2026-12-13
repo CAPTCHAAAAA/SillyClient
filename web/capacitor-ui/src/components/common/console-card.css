@@ -123,15 +123,15 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .console-card__action:hover {
+  :where(.console-card:not(.running-console-card), .running-console-card__actions[data-pointer-moved]) .console-card__action:hover {
     color: var(--console-action-hover);
   }
 
-  .console-card__destructive:hover {
+  :where(.console-card:not(.running-console-card), .running-console-card__actions[data-pointer-moved]) .console-card__destructive:hover {
     color: color-mix(in srgb, var(--destructive) 80%, transparent);
   }
 
-  .console-card.is-light .console-card__destructive:hover {
+  .console-card.is-light :where(.console-card__destructive:not(.running-console-card__stop), [data-pointer-moved] .console-card__destructive):hover {
     color: color-mix(in srgb, var(--destructive) 94%, transparent);
   }
 }

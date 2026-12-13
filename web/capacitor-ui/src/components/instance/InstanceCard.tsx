@@ -29,7 +29,7 @@ export interface InstanceCardProps {
   isReordering?: boolean;
   isDropping?: boolean;
   isReorderCommitting?: boolean;
-  onPointerDownCapture?: (e: React.PointerEvent) => void;
+  onSlotPointerDown?: (slotIndex: number, e: React.PointerEvent) => void;
   onClickCapture?: (e: React.MouseEvent) => void;
 }
 
@@ -44,6 +44,11 @@ export interface InstanceCardProps {
 export const InstanceCard = React.memo<InstanceCardProps>((props) => {
   const isRunning = props.instance.status === "running";
   const isExpanded = props.hoveredCard === props.instance.id;
+  const slotIndex = props.slotIndex ?? props.index + 1;
+  const handlePointerDownCapture = React.useCallback(
+    (event: React.PointerEvent) => props.onSlotPointerDown?.(slotIndex, event),
+    [props.onSlotPointerDown, slotIndex]
+  );
   const toggleExpand = React.useCallback(
     () => {
       if (!isRunning && props.rename) {
@@ -58,7 +63,7 @@ export const InstanceCard = React.memo<InstanceCardProps>((props) => {
   return (
     <FlipCard
       data-instance-id={props.instance.id}
-      data-slot={String(props.slotIndex ?? props.index + 1)}
+      data-slot={String(slotIndex)}
       data-card-running={isRunning ? "true" : "false"}
       data-reordering={props.isReordering ? "true" : undefined}
       data-dropping={props.isDropping ? "true" : undefined}
@@ -72,7 +77,7 @@ export const InstanceCard = React.memo<InstanceCardProps>((props) => {
       axis="y"
       flipOnClick={false}
       onLongPress={props.onLongPress ? () => props.onLongPress?.(props.instance) : undefined}
-      onPointerDownCapture={props.onPointerDownCapture}
+      onPointerDownCapture={props.onSlotPointerDown ? handlePointerDownCapture : undefined}
       onClickCapture={props.onClickCapture}
       draggable={false}
       tilt={true}
@@ -97,9 +102,8 @@ export const InstanceCard = React.memo<InstanceCardProps>((props) => {
           instance={props.instance}
           index={props.index}
           isLight={props.isLight}
-          isDynamic={props.isDynamic}
           glassBg={props.glassBg}
-          isExpanded={isExpanded}
+          isExpanded={isExpanded && !isRunning}
           launchingId={props.launchingId}
           onToggleExpand={toggleExpand}
           onLaunch={props.onLaunch}
@@ -116,7 +120,7 @@ export const InstanceCard = React.memo<InstanceCardProps>((props) => {
           onReturnToTavern={props.onReturnToTavern}
           onStopInstance={props.onStopInstance}
           onOpenMenu={props.onOpenMenu}
-          isExpanded={isExpanded}
+          isExpanded={isExpanded && isRunning}
           onToggleExpand={toggleExpand}
           active={isRunning}
           isWindows={props.isWindows}

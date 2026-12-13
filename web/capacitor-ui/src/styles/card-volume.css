@@ -1,3 +1,36 @@
+.card-cover-wash::before,
+.card-cover-wash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card-cover-wash::before {
+  background: linear-gradient(160deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.02) 36%, transparent 62%);
+}
+
+.card-cover-wash::after {
+  background: linear-gradient(135deg, oklch(1 0 0 / 0.40) 0%, oklch(1 0 0 / 0.25) 100%);
+  opacity: 0;
+}
+
+.motion-instance-card.is-light .card-cover-wash::before,
+.card-volume-wash[data-active="false"] {
+  opacity: 0;
+}
+
+.motion-instance-card.is-light .card-cover-wash::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-cover-wash::before,
+  .card-cover-wash::after,
+  .flip-card:not([data-reordering="true"]) .card-volume-wash[data-active] {
+    transition: opacity var(--motion-switch);
+  }
+}
+
 .card-volume-wash {
   position: absolute;
   inset: 0;

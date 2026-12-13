@@ -1,9 +1,10 @@
-import React, { useState, useRef, useLayoutEffect, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Capacitor } from "@capacitor/core";
 import { X, ChevronRight } from "lucide-react";
 import { TarvenEnv } from "../../capacitor-plugin";
 import type { ContentOpenMode, AppUpdateInfo, RenderEngineSettings } from "../../capacitor-plugin";
 import { cn } from "../../lib/utils";
+import { observePanelHeight } from "../../lib/panel-dissolve";
 import { LAYERS } from "../../constants/layers";
 import { ActionButton } from "../common/ActionButton";
 import { ErrorReportAlert } from "../common/ErrorReportAlert";
@@ -19,6 +20,7 @@ import {
 } from "../../lib/native-errors";
 import type { TavernInstance } from "../../types";
 import { openExternalUrl } from "../../lib/external-links";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 
 const NO_TAVERN_OPEN_ERROR_RE = /当前没有已打开的酒馆|No Tavern page is loaded|酒馆未运行/i;
@@ -213,50 +215,17 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
       });
   };
 
-  const generalRef = useRef<HTMLDivElement>(null);
-  const maintenanceRef = useRef<HTMLDivElement>(null);
-  const [tabContentHeight, setTabContentHeight] = useState<number | null>(null);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const generalListRef = useRef<HTMLDivElement>(null);
+  const maintenanceListRef = useRef<HTMLDivElement>(null);
 
-  // 动态测量当前激活 Tab 面板高度，实现向导级白天黑夜级平滑伸缩过渡
   useLayoutEffect(() => {
-    if (!isOpen) return;
-    const targetEl =
-      appSettingsTab === "general"
-        ? generalRef.current
-        : maintenanceRef.current;
-    if (!targetEl) return;
+    const stack = stackRef.current;
+    const list = appSettingsTab === "general" ? generalListRef.current : maintenanceListRef.current;
+    if (!isOpen || !stack || !list) return;
 
-    const updateHeight = (entry?: ResizeObserverEntry) => {
-      const h = entry?.borderBoxSize?.[0]?.blockSize ?? targetEl.offsetHeight;
-      if (h > 0) setTabContentHeight(Math.ceil(h));
-    };
-
-    updateHeight();
-
-    if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver(([entry]) => {
-        updateHeight(entry);
-      });
-      ro.observe(targetEl);
-      return () => ro.disconnect();
-    }
-  }, [
-    appSettingsTab,
-    isOpen,
-    isWindows,
-    pullToRefresh,
-    canReloadTavern,
-    reloadTavernState,
-    renderSettings,
-    canSetPerformancePreset,
-    renderSettingsPending,
-    renderSettingsError,
-    settingsActionError,
-    contentOpenMode,
-    appUpdateState,
-    appUpdateInfo,
-    appUpdateError,
-  ]);
+    return observePanelHeight(stack, list);
+  }, [appSettingsTab, isOpen]);
 
   if (!isOpen && !isClosing) return null;
 
@@ -277,6 +246,7 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
         maxHeight: "min(calc(var(--ui-vh, 100vh) * 0.85), calc(var(--ui-vh, 100vh) - 4rem))",
       }}
     >
+      <SurfaceBackdrop />
       {/* 头部 */}
       <div
         className={cn(
@@ -324,7 +294,7 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
               key={tab.id}
               type="button"
               aria-pressed={appSettingsTab === tab.id}
-              className="app-settings-tab ios-choice-control motion-control h-9 text-xs font-medium border transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="app-settings-tab ios-choice-control motion-control h-9 text-xs font-medium border"
               onClick={() => setAppSettingsTab(tab.id)}
             >
               {tab.label}
@@ -333,27 +303,21 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
         </div>
       </div>
 
-      <div className="app-settings-body flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-5 pb-5 scrollbar-hidden">
-        {/* 模式切换容器（向导级平滑高度自适应 + 同位驻留高斯模糊交叉溶变） */}
-        <div
-          className="motion-panel-stack"
-          style={{
-            height: tabContentHeight ? `${tabContentHeight}px` : undefined,
-          }}
-        >
+      <div className="app-settings-body flex min-h-0 flex-col px-5 pb-5">
+        {/* 两页重叠淡入淡出，容器跟随当前列表，两页各自保留滚动位置。 */}
+        <div ref={stackRef} className="motion-panel-stack grid min-h-0 grid-rows-[minmax(0,1fr)]">
           {/* 通用设置面板 */}
           <div
-            ref={generalRef}
             className={cn(
-              "motion-panel-face w-full",
+              "motion-panel-face col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden scrollbar-hidden",
               appSettingsTab === "general"
-                ? "is-active relative pointer-events-auto"
-                : "absolute inset-x-0 top-0 pointer-events-none select-none"
+                ? "is-active pointer-events-auto"
+                : "pointer-events-none select-none"
             )}
             aria-hidden={appSettingsTab !== "general"}
             inert={appSettingsTab !== "general"}
           >
-            <div className="app-settings-list space-y-1">
+            <div ref={generalListRef} className="app-settings-list space-y-1">
               {!isWindows && (
                 <AppSettingsRow
                   label="下拉刷新"
@@ -590,17 +554,16 @@ export const AppSettingsDrawer: React.FC<AppSettingsDrawerProps> = ({
 
           {/* 维护设置面板 */}
           <div
-            ref={maintenanceRef}
             className={cn(
-              "motion-panel-face w-full",
+              "motion-panel-face col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden scrollbar-hidden",
               appSettingsTab === "maintenance"
-                ? "is-active relative pointer-events-auto"
-                : "absolute inset-x-0 top-0 pointer-events-none select-none"
+                ? "is-active pointer-events-auto"
+                : "pointer-events-none select-none"
             )}
             aria-hidden={appSettingsTab !== "maintenance"}
             inert={appSettingsTab !== "maintenance"}
           >
-            <div className="app-settings-list space-y-1">
+            <div ref={maintenanceListRef} className="app-settings-list space-y-1">
               <AppSettingsRow
                 label="检查新版本"
                 desc={

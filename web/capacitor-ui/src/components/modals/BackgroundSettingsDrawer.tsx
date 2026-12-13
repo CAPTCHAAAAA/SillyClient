@@ -1,8 +1,8 @@
 import React, { useRef, useLayoutEffect, useState, useEffect } from "react";
 import { X, Moon, Sun, Check, Image as ImageIcon, ChevronDown } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { observePanelHeight } from "../../lib/panel-dissolve";
 import { LAYERS } from "../../constants/layers";
-import { triggerPanelStackDissolve } from "../../lib/panel-dissolve";
 import { ActionButton } from "../common/ActionButton";
 import { ToggleSwitch } from "../common/ToggleSwitch";
 import {
@@ -13,6 +13,7 @@ import {
   normalizeUiScale,
 } from "../../lib/ui-scale";
 import type { BgMode, ThemeStyle } from "../../types";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 
 export interface BackgroundSettingsDrawerProps {
@@ -23,7 +24,6 @@ export interface BackgroundSettingsDrawerProps {
   safeInsetTop: number;
   bgMode: BgMode;
   setBgMode: (mode: BgMode) => void;
-  switchThemeMode: (callback: () => void, shedAmbient?: boolean) => void;
   dynamicPaused: boolean;
   setDynamicPaused: (paused: boolean) => void;
   themeStyle: ThemeStyle;
@@ -49,7 +49,6 @@ export const BackgroundSettingsDrawer: React.FC<BackgroundSettingsDrawerProps> =
   safeInsetTop,
   bgMode,
   setBgMode,
-  switchThemeMode,
   dynamicPaused,
   setDynamicPaused,
   themeStyle,
@@ -116,27 +115,7 @@ export const BackgroundSettingsDrawer: React.FC<BackgroundSettingsDrawerProps> =
       bgMode === "dynamic" ? bgDynamicRef.current : bgCustomRef.current;
     if (!stackEl || !targetEl) return;
 
-    const updateHeight = (entry?: ResizeObserverEntry) => {
-      const h = entry?.borderBoxSize?.[0]?.blockSize ?? targetEl.offsetHeight;
-      if (h > 0) {
-        const nextHeight = `${Math.ceil(h)}px`;
-        const prevHeight = stackEl.style.height;
-        if (prevHeight && prevHeight !== nextHeight) {
-          triggerPanelStackDissolve(stackEl, { restart: true });
-        }
-        stackEl.style.height = nextHeight;
-      }
-    };
-
-    updateHeight();
-
-    if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver(([entry]) => {
-        updateHeight(entry);
-      });
-      ro.observe(targetEl);
-      return () => ro.disconnect();
-    }
+    return observePanelHeight(stackEl, targetEl);
   }, [bgMode, customWallpaperUrl, isOpen]);
 
   if (!isOpen && !isClosing) return null;
@@ -155,6 +134,7 @@ export const BackgroundSettingsDrawer: React.FC<BackgroundSettingsDrawerProps> =
         maxHeight: "calc(var(--ui-dvh, 100dvh) - 6rem)",
       }}
     >
+      <SurfaceBackdrop />
       <div className="p-4 space-y-4">
         {/* 标题栏 */}
         <div className="flex items-center justify-between">
@@ -193,17 +173,17 @@ export const BackgroundSettingsDrawer: React.FC<BackgroundSettingsDrawerProps> =
           <div className="ios-choice-track" role="group" aria-label="背景模式">
             <button
               type="button"
-              onClick={() => switchThemeMode(() => setBgMode("dynamic"))}
+              onClick={() => setBgMode("dynamic")}
               aria-pressed={bgMode === "dynamic"}
-              className="ios-choice-control px-2 py-2 text-xs font-medium transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="ios-choice-control px-2 py-2 text-xs font-medium"
             >
               基础
             </button>
             <button
               type="button"
-              onClick={() => switchThemeMode(() => setBgMode("custom"), true)}
+              onClick={() => setBgMode("custom")}
               aria-pressed={bgMode === "custom"}
-              className="ios-choice-control px-2 py-2 text-xs font-medium transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="ios-choice-control px-2 py-2 text-xs font-medium"
             >
               自定义
             </button>
@@ -266,17 +246,17 @@ export const BackgroundSettingsDrawer: React.FC<BackgroundSettingsDrawerProps> =
               <div className="ios-choice-track" role="group" aria-label="主题风格">
                 <button
                   type="button"
-                  onClick={() => switchThemeMode(() => setThemeStyle("dark"))}
+                  onClick={() => setThemeStyle("dark")}
                   aria-pressed={themeStyle === "dark"}
-                  className="ios-choice-control flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-medium transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="ios-choice-control flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-medium"
                 >
                   <Moon className="w-3.5 h-3.5" /> 暗夜
                 </button>
                 <button
                   type="button"
-                  onClick={() => switchThemeMode(() => setThemeStyle("light"))}
+                  onClick={() => setThemeStyle("light")}
                   aria-pressed={themeStyle === "light"}
-                  className="ios-choice-control flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-medium transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="ios-choice-control flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-medium"
                 >
                   <Sun className="w-3.5 h-3.5" /> 白天
                 </button>

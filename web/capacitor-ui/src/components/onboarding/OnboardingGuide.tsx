@@ -11,6 +11,7 @@ import { completeOnboardingOperation, notifyOnboardingStarted } from "./onboardi
 import { getCalloutPosition, getViewportBounds } from "./onboarding-viewport";
 import { useOnboardingTarget, type TargetGeometry } from "./useOnboardingTarget";
 import "./OnboardingGuide.css";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 interface OnboardingGuideProps {
   isLight: boolean;
@@ -474,6 +475,7 @@ export default function OnboardingGuide({
         style={calloutPosition ?? undefined}
         aria-live="polite"
       >
+        <SurfaceBackdrop />
         <div className="sc-onboarding-callout-meta">
           练习模式 · {String(currentIndex + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}
         </div>

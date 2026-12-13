@@ -7,6 +7,7 @@ import { LAYERS } from "../../constants/layers";
 import { reportGlobalError } from "../../lib/global-error-store";
 import { humanizeNativeError } from "../../lib/native-errors";
 import type { TavernInstance } from "../../types";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface CardActionMenuProps {
   instance: TavernInstance;
@@ -42,18 +43,6 @@ export const CardActionMenu: React.FC<CardActionMenuProps> = ({
   if (!isOpen && !isClosing) return null;
 
   return createPortal(
-    <>
-      <div
-        className={cn(
-          "fixed inset-0 bg-black/15 backdrop-blur-[2px] overlay-backdrop",
-          isClosing && "overlay-backdrop-exit"
-        )}
-        style={{ zIndex: LAYERS.POPOVER_MENU - 1 }}
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose();
-        }}
-      />
       <div
         className={cn(
           "ios-floating-menu instance-card-menu motion-menu-list fixed w-44 py-1 px-1 rounded-2xl overflow-hidden backdrop-blur-[40px] saturate-180",
@@ -67,6 +56,7 @@ export const CardActionMenu: React.FC<CardActionMenuProps> = ({
           transform: "translateY(-50%)",
         }}
       >
+        <SurfaceBackdrop />
         {instance.status === "running" && instance.type === "local" && (
           <>
             <button
@@ -117,7 +107,6 @@ export const CardActionMenu: React.FC<CardActionMenuProps> = ({
           data-onboarding-target="card-manage"
           onClick={(e) => {
             e.stopPropagation();
-            onClose();
             onManage(instance);
           }}
           className={cn(
@@ -148,7 +137,6 @@ export const CardActionMenu: React.FC<CardActionMenuProps> = ({
         <button
           onClick={(e) => {
             e.stopPropagation();
-            onClose();
             onPickCover(instance);
           }}
           className={cn(
@@ -164,7 +152,6 @@ export const CardActionMenu: React.FC<CardActionMenuProps> = ({
         <button
           onClick={(e) => {
             e.stopPropagation();
-            onClose();
             onDelete(instance);
           }}
           className={cn(
@@ -176,8 +163,7 @@ export const CardActionMenu: React.FC<CardActionMenuProps> = ({
         >
           删除实例
         </button>
-      </div>
-    </>,
+      </div>,
     document.body
   );
 };

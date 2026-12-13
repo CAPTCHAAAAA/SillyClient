@@ -1,49 +1,33 @@
-const DISSOLVING_ATTR = "dissolving";
-
 let observerInstalled = false;
 
-export interface TriggerPanelDissolveOptions {
-  restart?: boolean;
+// 测量当前页的自然内容，不能用受限于屏幕高度的滚动视口。
+export function observePanelHeight(stack: HTMLElement, content: HTMLElement) {
+  const fit = (height: number) => {
+    const next = Math.ceil(height);
+    if (next <= 0 || stack.style.height === `${next}px`) return;
+    stack.style.height = `${next}px`;
+  };
+  fit(content.offsetHeight);
+  if (typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(([entry]) => {
+    fit(entry?.borderBoxSize?.[0]?.blockSize ?? content.offsetHeight);
+  });
+  observer.observe(content);
+  return () => observer.disconnect();
 }
 
-/**
- * 在 `.motion-panel-stack` 高度变化期间挂载羽化遮罩属性，避免 `overflow: hidden` 产生生硬裁切线。
- */
-export function triggerPanelStackDissolve(
-  stackEl: HTMLElement | null,
-  options: TriggerPanelDissolveOptions = {}
-): void {
-  if (!stackEl) return;
-  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-    delete stackEl.dataset[DISSOLVING_ATTR];
-    return;
-  }
-  if (stackEl.dataset[DISSOLVING_ATTR] === "true") {
-    if (!options.restart) return;
-    delete stackEl.dataset[DISSOLVING_ATTR];
-    // 强制重排以在连续切换高度时重新触发羽化溶解关键帧。
-    void stackEl.offsetWidth;
-  }
-  stackEl.dataset[DISSOLVING_ATTR] = "true";
+function syncAccordionSize(event: TransitionEvent) {
+  const target = event.target;
+  if (event.propertyName !== "grid-template-rows" || !(target instanceof HTMLElement)) return;
+  if (!target.classList.contains("motion-accordion")) return;
+  target.toggleAttribute("data-resizing", event.type === "transitionrun");
 }
 
 export function installGlobalPanelDissolveObserver(): void {
   if (observerInstalled || typeof document === "undefined") return;
   observerInstalled = true;
 
-  document.addEventListener("transitionrun", (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
-    if (event.propertyName !== "height" || !target.classList.contains("motion-panel-stack")) {
-      return;
-    }
-    triggerPanelStackDissolve(target);
-  });
-
-  document.addEventListener("animationend", (event) => {
-    if (event.animationName !== "motion-stack-feather") return;
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
-    delete target.dataset[DISSOLVING_ATTR];
-  });
+  document.addEventListener("transitionrun", syncAccordionSize);
+  document.addEventListener("transitionend", syncAccordionSize);
+  document.addEventListener("transitioncancel", syncAccordionSize);
 }

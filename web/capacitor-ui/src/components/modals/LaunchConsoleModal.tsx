@@ -9,6 +9,7 @@ import { LAYERS } from "../../constants/layers";
 import { useInstanceLogs } from "../../hooks/useInstanceLogs";
 import "../common/console-card.css";
 import "./LaunchConsoleModal.css";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface LaunchConsoleModalProps {
   isOpen: boolean;
@@ -99,6 +100,7 @@ export const LaunchConsoleModal: React.FC<LaunchConsoleModalProps> = ({
         transform: "translate(-50%, -50%)",
       }}
     >
+      <SurfaceBackdrop />
       <div className="launch-console-card__header relative z-10">
         <h3 id={titleId} className="launch-console-card__title">{title}</h3>
         <span className="launch-console-card__name" title={instanceName}>

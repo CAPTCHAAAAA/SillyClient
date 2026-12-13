@@ -6,11 +6,12 @@ import type { TavernInstance } from "../../types";
 import { reportGlobalError } from "../../lib/global-error-store";
 import { humanizeNativeError } from "../../lib/native-errors";
 import { useInstanceLogs } from "../../hooks/useInstanceLogs";
+import { useInViewport } from "../../hooks/useInViewport";
 import { instanceLogs } from "../../lib/log-store";
 import { TerminalWell } from "../common/TerminalWell";
-import { InstanceCardDrawer } from "./InstanceCardDrawer";
 import "../common/console-card.css";
 import "./RunningConsoleCard.css";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface RunningConsoleCardProps {
   instance: TavernInstance;
@@ -44,12 +45,15 @@ const RunningConsoleCardComponent: React.FC<RunningConsoleCardProps> = ({
   isIOS = false,
 }) => {
   const [terminalInput, setTerminalInput] = useState("");
+  const cardRef = useRef<HTMLDivElement>(null);
   const logsContainerRef = useRef<HTMLDivElement>(null);
   const terminalInputRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const actionsId = React.useId();
   const logKey = instance.installDir || instance.id;
-  const terminalLogs = useInstanceLogs(logKey, active);
+  const visible = useInViewport(cardRef, active);
+  const logsActive = active && visible;
+  const terminalLogs = useInstanceLogs(logKey, active, visible);
 
   const terminalDisplayPrompt = isWindows
     ? `${instance.installDir || instance.id}>`
@@ -70,7 +74,7 @@ const RunningConsoleCardComponent: React.FC<RunningConsoleCardProps> = ({
 
   useEffect(() => {
     const output = logsContainerRef.current;
-    if (!active || !output) return;
+    if (!logsActive || !output) return;
     let previousHeight = output.clientHeight;
     const observer = new ResizeObserver(() => {
       const currentHeight = output.clientHeight;
@@ -80,7 +84,7 @@ const RunningConsoleCardComponent: React.FC<RunningConsoleCardProps> = ({
     });
     observer.observe(output);
     return () => observer.disconnect();
-  }, [active]);
+  }, [logsActive]);
 
   const handleTerminalKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" || !terminalInput.trim()) return;
@@ -124,6 +128,7 @@ const RunningConsoleCardComponent: React.FC<RunningConsoleCardProps> = ({
 
   return (
     <div
+      ref={cardRef}
       className={cn(
         "running-console-card console-card ios-task-surface w-full h-full rounded-[26px] relative flex flex-col px-3 pt-2 pb-2.5 overflow-hidden backdrop-blur-[40px] saturate-180 cursor-pointer select-text",
         glassBg,
@@ -147,6 +152,7 @@ const RunningConsoleCardComponent: React.FC<RunningConsoleCardProps> = ({
         onToggleExpand();
       }}
     >
+      {instance.status === "running" && <SurfaceBackdrop />}
       <button
         ref={toggleRef}
         type="button"
@@ -221,12 +227,22 @@ const RunningConsoleCardComponent: React.FC<RunningConsoleCardProps> = ({
         </div>
       </TerminalWell>
 
-      <InstanceCardDrawer
+      <div
         id={actionsId}
-        isOpen={isExpanded}
+        aria-hidden={!isExpanded}
+        inert={!isExpanded}
         className="running-console-card__action-drawer relative z-10 -mx-0.5 shrink-0"
       >
-          <div className="running-console-card__actions flex items-center gap-1.5 pt-1.5">
+        <div className="min-h-0 flex flex-col justify-end">
+          <div
+            className="running-console-card__actions flex shrink-0 items-center gap-1.5 pt-1.5"
+            onPointerMove={(event) => {
+              if (event.pointerType === "mouse" && (event.movementX || event.movementY)) {
+                event.currentTarget.toggleAttribute("data-pointer-moved", true);
+              }
+            }}
+            onPointerLeave={(event) => event.currentTarget.removeAttribute("data-pointer-moved")}
+          >
             <button
               type="button"
               onClick={(e) => {
@@ -248,8 +264,8 @@ const RunningConsoleCardComponent: React.FC<RunningConsoleCardProps> = ({
               className={cn(
                 "running-console-card__stop console-card__action console-card__action--quiet console-card__destructive flat-capsule motion-control ml-auto",
                 isLight
-                  ? "text-red-900/55 hover:text-red-900/80"
-                  : "text-red-300/70 hover:text-red-200"
+                  ? "text-red-900/55"
+                  : "text-red-300/70"
               )}
             >
               关闭
@@ -265,15 +281,14 @@ const RunningConsoleCardComponent: React.FC<RunningConsoleCardProps> = ({
               }}
               className={cn(
                 "console-card__action flat-capsule motion-control !h-8 !w-8 !min-h-0 !p-0 rounded-full flex items-center justify-center shrink-0 cursor-pointer border-0",
-                isLight
-                  ? "text-[#1a1625]/65 hover:text-[#1a1625]"
-                  : "text-white/50 hover:text-white"
+                isLight ? "text-[#1a1625]/65" : "text-white/50"
               )}
             >
               <MoreVertical className="w-3.5 h-3.5 text-current transition-colors" />
             </button>
           </div>
-      </InstanceCardDrawer>
+        </div>
+      </div>
     </div>
   );
 };

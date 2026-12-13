@@ -26,6 +26,7 @@ import {
 } from "../../lib/native-errors";
 import type { TavernInstance } from "../../types";
 import { reportGlobalError } from "../../lib/global-error-store";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface RelocateInstanceModalProps {
   instance: TavernInstance | null;
@@ -272,6 +273,7 @@ export const RelocateInstanceModal: React.FC<RelocateInstanceModalProps> = ({
           maxHeight: "min(calc(var(--ui-vh, 100vh) * 0.85), calc(var(--ui-vh, 100vh) - 4rem))",
         }}
       >
+        <SurfaceBackdrop />
         {/* 顶部标题栏 */}
         <div
           className={cn(

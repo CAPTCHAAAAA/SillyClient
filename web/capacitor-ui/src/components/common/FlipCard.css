@@ -275,8 +275,8 @@
 }
 
 /* 动态模式普通卡与创建卡同一套透明底，只补边缘内发光。不加 backdrop-filter，避免圆角发毛。 */
-body:has(.ambient-glow-container) .flip-card .motion-instance-card:not([data-create-card]),
-body:has(.ambient-glow-container) .flip-card .motion-instance-card:not([data-create-card]):hover {
+[data-theme-mode="dynamic"] .flip-card .motion-instance-card:not([data-create-card]),
+[data-theme-mode="dynamic"] .flip-card .motion-instance-card:not([data-create-card]):hover {
   background-color: transparent !important;
   background-image: none !important;
   box-shadow:
@@ -284,7 +284,7 @@ body:has(.ambient-glow-container) .flip-card .motion-instance-card:not([data-cre
     inset 0 0 var(--sf-glow2-spread, 81px) -16px rgba(var(--sf-glow2-rgb, 231 141 167) / calc(var(--sf-glow2, 0.05) * var(--fc-edge-light))) !important;
 }
 
-body:has(.ambient-glow-container) .flip-card .motion-instance-card:not([data-create-card])::after {
+[data-theme-mode="dynamic"] .flip-card .motion-instance-card:not([data-create-card])::after {
   background: transparent !important;
 }
 
@@ -358,10 +358,10 @@ body[data-preview-dark-mode] .flip-card .motion-instance-card[data-create-card]:
 }
 
 .flip-card[data-reordering="true"] .motion-instance-card:not([data-frozen-plate]),
-body:has(.ambient-glow-container) .flip-card[data-reordering="true"] .motion-instance-card:not([data-frozen-plate]),
+[data-theme-mode="dynamic"] .flip-card[data-reordering="true"] .motion-instance-card:not([data-frozen-plate]),
 body[data-preview-dark-mode] .flip-card[data-reordering="true"] .motion-instance-card:not([data-frozen-plate]),
 .flip-card[data-reordering="true"] .motion-instance-card:not([data-frozen-plate]):hover,
-body:has(.ambient-glow-container) .flip-card[data-reordering="true"] .motion-instance-card:not([data-frozen-plate]):hover,
+[data-theme-mode="dynamic"] .flip-card[data-reordering="true"] .motion-instance-card:not([data-frozen-plate]):hover,
 body[data-preview-dark-mode] .flip-card[data-reordering="true"] .motion-instance-card:not([data-frozen-plate]):hover,
 .flip-card[data-reordering="true"]:not(:has([data-frozen-plate])) .flip-card__face {
   background-color: var(--plate-base, #1a1625) !important;
@@ -381,6 +381,11 @@ body[data-preview-light] .flip-card[data-reordering="true"]:not(:has([data-froze
   background-color: var(--plate-base, #f4f0ed) !important;
   border: none !important;
   filter: none !important;
+}
+
+/* Keep drag geometry available; sync the ambient animation on lift. */
+.flip-card:not([data-reordering="true"]) .cover-frozen-plate .cover-frozen-plate__ambient {
+  display: none;
 }
 
 .flip-card[data-reordering="true"]:not([data-dropping="true"]) .cover-frozen-plate {

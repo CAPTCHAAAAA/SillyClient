@@ -1,10 +1,9 @@
-// 根布局：Provider 放这里；页面路由在 src/routes/ 下单独建文件，勿堆进 index.tsx
+// 根布局负责全局错误监听与错误兜底；页面路由在 src/routes/ 下单独建文件。
 import { useEffect, useMemo } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   Outlet,
   Navigate,
-  createRootRouteWithContext,
+  createRootRoute,
   useRouterState,
 } from '@tanstack/react-router';
 import { AlertTriangle } from 'lucide-react';
@@ -72,22 +71,16 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+export const Route = createRootRoute({
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
-
   useEffect(() => {
     installGlobalErrorListeners();
   }, []);
 
-  return (
-    <QueryClientProvider client={queryClient}>
-      <Outlet />
-    </QueryClientProvider>
-  );
+  return <Outlet />;
 }

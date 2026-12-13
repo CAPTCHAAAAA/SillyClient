@@ -14,6 +14,7 @@ import {
   humanizeNativeError,
   type DiagnosticContext,
 } from "../../lib/native-errors";
+import { SurfaceBackdrop } from "../common/SurfaceBackdrop";
 
 export interface CleanGarbageModalProps {
   isOpen: boolean;
@@ -84,6 +85,7 @@ export const CleanGarbageModal: React.FC<CleanGarbageModalProps> = ({
           maxHeight: "min(calc(var(--ui-vh, 100vh) * 0.8), calc(var(--ui-vh, 100vh) - 4rem))",
         }}
       >
+        <SurfaceBackdrop />
         <div
           className="flex items-center justify-between px-5 h-12 flex-shrink-0"
         >
