@@ -5,25 +5,22 @@ const { test } = require("node:test");
 
 const ROOT = path.join(__dirname, "..");
 
-test("zero-DOM pre-blurred wallpaper sampler avoids cloned worlds, @starting-style scale, and main-thread @property animations", () => {
+test("performance-first glass sampling, GPU keyframes, and single-pass 4-corner card clipping stay locked", () => {
   const styles = fs.readFileSync(path.join(ROOT, "src/styles.css"), "utf8");
+  const flipCss = fs.readFileSync(path.join(ROOT, "src/components/common/FlipCard.css"), "utf8");
   const consoleCss = fs.readFileSync(path.join(ROOT, "src/components/instance/RunningConsoleCard.css"), "utf8");
   const backdropTsx = fs.readFileSync(path.join(ROOT, "src/components/common/SurfaceBackdrop.tsx"), "utf8");
   const runtimeJs = fs.readFileSync(path.join(ROOT, "public/reviewed-material-runtime.js"), "utf8");
   const routeTsx = fs.readFileSync(path.join(ROOT, "src/routes/index.tsx"), "utf8");
   const stoppedCard = fs.readFileSync(path.join(ROOT, "src/components/instance/InstanceStoppedCard.tsx"), "utf8");
 
-  // SurfaceBackdrop renders a hidden zero-layer anchor and samples pre-blurred wallpaper via CSS vars (no cloned world DOM or rAF loop)
-  assert.match(backdropTsx, /export function SurfaceBackdrop\(\)\s*\{\s*return <span ref=\{register\} hidden aria-hidden="true" \/>;\s*\}/);
+  // SurfaceBackdrop stays a lightweight null stub (native CSS translucent glass sampling, zero cloned worlds or Canvas wallpaper sampling)
+  assert.match(backdropTsx, /export function SurfaceBackdrop\(\)\s*\{\s*return null;\s*\}/);
   assert.equal(backdropTsx.includes("requestAnimationFrame"), false);
   assert.equal(backdropTsx.includes("cover-frozen-plate__world"), false);
-  assert.equal(backdropTsx.includes("--sc-panel-wallpaper"), true);
-  assert.equal(backdropTsx.includes("--sc-bg-x"), true);
-  assert.equal(stoppedCard.includes("<SurfaceBackdrop />"), true);
-
-  // Sampled shells disable backdrop-filter (never bleed card covers/logo) and tile pre-blurred wallpaper in wall mode
-  assert.match(styles, /\[data-bg-sampled\][\s\S]*?backdrop-filter:\s*none !important;/);
-  assert.match(styles, /\[data-wallpaper-active="true"\] \[data-bg-sampled\][\s\S]*?var\(--sc-panel-wallpaper/);
+  assert.equal(backdropTsx.includes("--sc-panel-wallpaper"), false);
+  assert.equal(stoppedCard.includes("SurfaceBackdrop"), false);
+  assert.equal(styles.includes("[data-bg-sampled]"), false);
 
   // No 400%-wide OKLCH ramp, no background-position repaint, no root fixed ::before
   assert.equal(styles.includes("width: 400%"), false);
@@ -41,10 +38,22 @@ test("zero-DOM pre-blurred wallpaper sampler avoids cloned worlds, @starting-sty
   assert.equal(consoleCss.includes("@property --console-reveal"), false);
   assert.equal(runtimeJs.includes("@property --sc-cover-day"), false);
 
-  // Visual baselines preserved: overlay blur + rounded card drawer + full-bleed expanded card scrim
+  // Visual baselines preserved: overlay blur + classic stopped-card gradient veil (no opaque drawer sub-box)
   assert.match(styles, /\.overlay-backdrop\s*\{[\s\S]*?backdrop-filter:\s*blur\(var\(--overlay-blur,\s*2px\)\)/);
-  assert.match(styles, /\.instance-card-drawer__content\s*\{[\s\S]*?border-radius:\s*14px;/);
-  assert.match(runtimeJs, /inset:\s*-2px;/);
+  assert.equal(styles.includes(".instance-card-drawer__content"), false);
+
+  // 4-corner clip lock: .flip-card__face owns overflow:hidden + border-radius + isolation + clip-path,
+  // .motion-instance-card flattens transform-style, and ::before/::after bleed square (border-radius:0; inset:-3px)
+  assert.match(
+    flipCss,
+    /\.flip-card__face\s*\{[\s\S]*?overflow:\s*hidden;[\s\S]*?border-radius:\s*var\(--fc-radius,\s*26px\);[\s\S]*?isolation:\s*isolate;[\s\S]*?clip-path:\s*inset\(1px round calc\(var\(--fc-radius,\s*26px\) - 1px\)\);/
+  );
+  assert.match(flipCss, /\.flip-card \.motion-instance-card\s*\{\s*transform-style:\s*flat !important;\s*\}/);
+  assert.match(runtimeJs, /\.flip-card__face \.motion-instance-card\s*\{\s*transform-style:\s*flat !important;\s*\}/);
+  assert.match(
+    runtimeJs,
+    /\.flip-card__face \.motion-instance-card:not\(\[data-create-card\]\) > \.relative::after[\s\S]*?border-radius:\s*0 !important;[\s\S]*?inset:\s*-3px !important;/
+  );
 
   // Inactive full-screen backdrop DOM unmounted universally
   assert.equal(routeTsx.includes("(isDynamic || !ambientPaused) && ("), true);

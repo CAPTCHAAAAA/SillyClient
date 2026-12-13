@@ -223,8 +223,9 @@
 .flip-card__face {
   position: absolute;
   inset: 0;
-  overflow: visible;
-  border-radius: 0;
+  overflow: hidden;
+  border-radius: var(--fc-radius, 26px);
+  isolation: isolate;
   box-sizing: border-box;
   border: none !important;
   outline: none !important;
@@ -233,30 +234,41 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transform-style: flat;
-  /* overflow+radius 在 3D 面上会把封面裁出 1px 亮边。只留这一层 clip，并向内收 1px，圆角才有抗锯齿，也不露出壁纸红线。 */
+  /* overflow+radius 作为 3D 变换期间的硬裁切兜底，叠加向内收 1px 的 clip-path 抗锯齿，杜绝 3D 按压回弹与展开/收起时四角漏出直角封面。 */
   clip-path: inset(1px round calc(var(--fc-radius, 26px) - 1px));
 }
 
-/* 强制正反面内部所有子卡片、容器、渐变遮罩与伪元素与 26px 边框绝对同心（26px），彻底消除圆角脱节与发丝缝隙 */
+/* 强制正反面外层容器保持 26px 同心轮廓，同时取消内层冗余 overflow-hidden 与伪元素圆角，
+   让封面 img 与收起/展开渐变遮罩 ::before/::after 均以直角全出血（inset: -3px）铺满，
+   统一由 .flip-card__face 唯一一层 clip-path 裁切，彻底消除动画结束瞬间四角未覆盖/漏边。 */
 .flip-card,
 .flip-card .flip-card__rotor,
 .flip-card .flip-card__face > *,
 .flip-card .motion-instance-card,
-.flip-card .motion-instance-card > div,
-.flip-card .motion-instance-card > .relative,
-.flip-card .motion-instance-card .relative.h-full.flex-col,
 .flip-card .preview-card-noise,
 .flip-card .ios-task-surface {
   border-radius: var(--fc-radius, 26px) !important;
 }
 
-.flip-card .motion-instance-card::before,
-.flip-card .motion-instance-card::after,
+.flip-card .motion-instance-card {
+  transform-style: flat !important;
+}
+
+.flip-card .motion-instance-card:not([data-create-card]) {
+  overflow: visible !important;
+}
+
+.flip-card .motion-instance-card:not([data-create-card]) > .relative,
+.flip-card .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col {
+  overflow: visible !important;
+}
+
 .flip-card .motion-instance-card > .relative::before,
 .flip-card .motion-instance-card > .relative::after,
 .flip-card .motion-instance-card .relative.h-full.flex-col::before,
 .flip-card .motion-instance-card .relative.h-full.flex-col::after {
-  border-radius: var(--fc-radius, 26px) !important;
+  border-radius: 0 !important;
+  inset: -3px !important;
 }
 
 /* 清除内层卡片多余的外部盒阴影与多余描边，防止边缘产生脏黑分割线与发丝亮边 */

@@ -950,21 +950,6 @@ header span[class*="truncate"] {
   opacity: 0;
 }
 
-/* 停止态卡片展开详情面板：14px 圆角磨砂卡片，通过 [data-bg-sampled] 采样壁纸/页面背景。 */
-.instance-card-drawer__content {
-  position: relative;
-  border-radius: 14px;
-  box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -0.5px 0 rgba(0, 0, 0, 0.28);
-}
-
-.motion-instance-card.is-light .instance-card-drawer__content {
-  box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -0.5px 0 rgba(26, 22, 37, 0.09);
-}
-
 /* A resting cover only needs the DOM anchor for the next drag. */
 .flip-card:not([data-reordering]) .cover-frozen-plate {
   display: none;
@@ -2951,71 +2936,4 @@ body[data-preview-light] .sc-tactile-slider__knob {
   .sc-tactile-slider {
     transition: none;
   }
-}
-
-/* 全端零额外 DOM 壁纸/背景采样（置于文件末尾，确保覆盖 .ios-floating-menu.is-light 等 background 简写）：
-   1. 禁用浮层与展开抽屉的 backdrop-filter，杜绝底层卡片封面与 Logo 透出串色；
-   2. 纯色模式呈现纯净底色，动态模式呈现与视口坐标对齐的深酒红氛围渐变，
-      壁纸模式直接平铺 Canvas 预模糊壁纸（--sc-panel-wallpaper + --sc-bg-x/--sc-bg-y），
-      零 100vw×100vh 克隆子层、零动画期 rAF 改写、零每面板 blur Pass。 */
-[data-bg-sampled],
-header.fixed.left-0.right-0.z-50 > .ios-floating-menu[data-bg-sampled] {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-header > .ios-floating-menu[data-bg-sampled] {
-  position: relative;
-}
-
-/* 自定义暗夜纯色模式：纯净深紫灰表面，不透卡片封面 */
-[data-theme-mode="dark"]:not([data-wallpaper-active]) [data-bg-sampled]:not(.home-search) {
-  background-color: #211c2d !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.06)) !important;
-}
-
-/* 自定义白天纯色模式：纯净暖白表面，不透卡片封面 */
-[data-theme-mode="light"]:not([data-wallpaper-active]) [data-bg-sampled]:not(.home-search) {
-  background-color: #f5f2ef !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(26, 22, 37, 0.02)) !important;
-}
-
-/* 基础动态模式：按视口坐标连续采样酒红氛围场（零模糊光晕克隆层、不透卡片封面） */
-[data-theme-mode="dynamic"] [data-bg-sampled] {
-  background-color: #1c1423 !important;
-  background-image:
-    linear-gradient(rgb(28 20 32 / 24%), rgb(28 20 32 / 24%)),
-    radial-gradient(65% 65% at 22% 18%, rgba(139, 26, 58, 0.44), rgba(106, 17, 46, 0.22) 45%, transparent 78%),
-    radial-gradient(70% 70% at 82% 82%, rgba(163, 40, 72, 0.34), rgba(106, 17, 46, 0.18) 46%, transparent 78%),
-    radial-gradient(75% 48% at 50% 42%, rgba(139, 26, 58, 0.26), rgba(77, 12, 34, 0.12) 52%, transparent 80%) !important;
-  background-size:
-    100% 100%,
-    var(--sc-panel-vw, 100vw) var(--sc-panel-vh, 100vh),
-    var(--sc-panel-vw, 100vw) var(--sc-panel-vh, 100vh),
-    var(--sc-panel-vw, 100vw) var(--sc-panel-vh, 100vh) !important;
-  background-position:
-    0 0,
-    var(--sc-bg-x, 0px) var(--sc-bg-y, 0px),
-    var(--sc-bg-x, 0px) var(--sc-bg-y, 0px),
-    var(--sc-bg-x, 0px) var(--sc-bg-y, 0px) !important;
-  background-repeat: no-repeat !important;
-}
-
-/* 自定义壁纸模式：按视口坐标精确采样预模糊壁纸（仅采壁纸，绝不采卡片封面或 Logo） */
-[data-wallpaper-active="true"] [data-bg-sampled] {
-  --sc-wall-veil: rgb(24 18 32 / 56%);
-  background-color: #1a1625 !important;
-  background-image:
-    linear-gradient(var(--sc-wall-veil), var(--sc-wall-veil)),
-    var(--sc-panel-wallpaper, none) !important;
-  background-size: 100% 100%, var(--sc-panel-vw, 100vw) var(--sc-panel-vh, 100vh) !important;
-  background-position: 0 0, var(--sc-bg-x, 0px) var(--sc-bg-y, 0px) !important;
-  background-repeat: no-repeat !important;
-}
-
-[data-wallpaper-active="true"] [data-bg-sampled].is-light,
-[data-wallpaper-active="true"] .is-light [data-bg-sampled],
-[data-wallpaper-active="true"][data-theme-mode="light"] [data-bg-sampled] {
-  --sc-wall-veil: rgb(255 254 252 / 60%);
-  background-color: rgb(var(--app-light-surface-rgb)) !important;
 }

@@ -1170,9 +1170,6 @@
           }
 
           .flip-card__face .motion-instance-card,
-          .flip-card__face .motion-instance-card > div,
-          .flip-card__face .motion-instance-card > .relative,
-          .flip-card__face .motion-instance-card .relative.h-full.flex-col,
           .flip-card__face .preview-card-noise,
           .flip-card__face .ios-task-surface {
             border-radius: 26px !important;
@@ -1181,13 +1178,30 @@
             outline: none !important;
           }
 
-          .flip-card__face .motion-instance-card::before,
-          .flip-card__face .motion-instance-card::after,
-          .flip-card__face .motion-instance-card > .relative::before,
-          .flip-card__face .motion-instance-card > .relative::after,
-          .flip-card__face .motion-instance-card .relative.h-full.flex-col::before,
-          .flip-card__face .motion-instance-card .relative.h-full.flex-col::after {
-            border-radius: 26px !important;
+          .flip-card__face .motion-instance-card {
+            transform-style: flat !important;
+          }
+
+          .flip-card__face .motion-instance-card:not([data-create-card]) {
+            overflow: visible !important;
+          }
+
+          .flip-card__face .motion-instance-card:not([data-create-card]) > .relative,
+          .flip-card__face .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col {
+            overflow: visible !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+            outline: none !important;
+          }
+
+          .flip-card__face .motion-instance-card:not([data-create-card])::after,
+          .flip-card__face .motion-instance-card:not([data-create-card]) > .relative::before,
+          .flip-card__face .motion-instance-card:not([data-create-card]) > .relative::after,
+          .flip-card__face .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before,
+          .flip-card__face .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
+            border-radius: 0 !important;
+            inset: -3px !important;
           }
 
           /* 噪点层：强度由 --sf-noise 驱动（调试面板） */
@@ -1314,8 +1328,8 @@
             background: transparent !important;
           }
 
-          /* 收起/展开遮罩各自独立成固定合成层，只交叉淡入淡出；
-             inset: -1px 完整覆盖 26px 圆角内壁，杜绝高 DPR 边缘露边与上半段断层。 */
+          /* 收起/展开遮罩保持经典渐变风格，直角全出血（inset: -3px）交由 .flip-card__face 单层 clip-path 裁切，
+             避免动画结束瞬间合成层拍平时与内层圆角不一致导致四角漏边。 */
           .motion-instance-card:not([data-create-card]) > .relative::before,
           .motion-instance-card:not([data-create-card]) > .relative::after,
           .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::before,
@@ -1323,8 +1337,8 @@
             content: "";
             position: absolute;
             z-index: 0;
-            inset: -2px;
-            border-radius: inherit;
+            inset: -3px;
+            border-radius: 0;
             pointer-events: none;
             transform: none !important;
             will-change: opacity;
@@ -1357,14 +1371,14 @@
           .motion-instance-card:not([data-create-card]) > .relative::after,
           .motion-instance-card:not([data-create-card]) .relative.h-full.flex-col::after {
             opacity: 0;
-            --sc-cover-dark-alpha: calc(0.88 * var(--sc-cover-night));
-            --sc-cover-light-alpha: calc(0.95 * var(--sc-cover-day));
+            --sc-cover-dark-alpha: calc(var(--sf-grad-be, 0.72) * var(--sc-cover-night));
+            --sc-cover-light-alpha: calc(var(--sf-lg-be, 0.96) * var(--sc-cover-day));
             --sc-cover-dark-mask: linear-gradient(
               to top,
-              rgba(var(--sf-grad-rgb, 26 14 22) / var(--sc-cover-dark-alpha)) 0%,
-              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.90)) 46%,
-              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.64)) 76%,
-              rgba(var(--sf-grad-rgb, 26 14 22) / calc(var(--sc-cover-dark-alpha) * 0.38)) 100%
+              rgba(var(--sf-grad-rgb, 30 15 24) / var(--sc-cover-dark-alpha)) 0%,
+              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.62)) calc(var(--sf-grad-he, 85%) * 0.65),
+              rgba(var(--sf-grad-rgb, 30 15 24) / calc(var(--sc-cover-dark-alpha) * 0.17)) var(--sf-grad-he, 85%),
+              transparent 100%
             );
           }
 
@@ -1401,9 +1415,10 @@
             background: var(--sc-cover-dark-mask), linear-gradient(
               to top,
               rgba(var(--sf-lg-rgb, 244 240 237) / var(--sc-cover-light-alpha)) 0%,
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.92)) 48%,
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.65)) 78%,
-              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.38)) 100%
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.92)) calc(var(--sf-lg-he, 82%) * 0.67),
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.47)) var(--sf-lg-he, 82%),
+              rgba(var(--sf-lg-rgb, 244 240 237) / calc(var(--sc-cover-light-alpha) * 0.16)) calc(var(--sf-lg-he, 82%) * 1.16),
+              transparent 100%
             );
           }
 
