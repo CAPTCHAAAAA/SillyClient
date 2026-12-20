@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
-  getRevealPlan,
+  getRevealDelta,
   getViewportBounds,
   intersectBounds,
   resolveTargetClipping,
-  type ClipAncestor,
+  sameBounds,
   type Bounds,
+  type ClipAncestor,
 } from "./onboarding-viewport";
 
 export interface TargetGeometry {
@@ -21,6 +22,7 @@ export interface TargetGeometry {
 interface TargetState {
   stepId: string;
   geometry: TargetGeometry | null;
+  viewport: Bounds | null;
   tracking: boolean;
   ready: boolean;
 }
@@ -32,6 +34,7 @@ const SETTLE_FRAME_BUDGET = 120;
 const REVEAL_FALLBACK_MS = 800;
 const REVEAL_IDLE_MS = 180;
 const OVERFLOW_CLIP = /^(auto|scroll|overlay|hidden|clip)$/;
+const OVERFLOW_SCROLL = /^(auto|scroll|overlay|hidden)$/;
 const MOTION_EVENTS = [
   "animationstart",
   "animationend",
@@ -46,28 +49,52 @@ function getElementBounds(element: Element): Bounds {
   return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
 }
 
-function getTargetClipping(element: Element, viewport: Bounds) {
-  const clippingAncestors: ClipAncestor[] = [];
+interface ClippingAncestor extends ClipAncestor {
+  element: HTMLElement;
+  scrollsX: boolean;
+  scrollsY: boolean;
+  direction: string;
+  reverseY: boolean;
+}
 
+interface RevealAttempt {
+  target: Element;
+  scroller: HTMLElement;
+  targetBounds: Bounds;
+  clipBounds: Bounds;
+  left: number;
+  top: number;
+}
+
+function getTargetClipping(element: Element, viewport: Bounds) {
+  const ancestors: ClippingAncestor[] = [];
   for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
     const style = window.getComputedStyle(ancestor);
     const clipsX = OVERFLOW_CLIP.test(style.overflowX);
     const clipsY = OVERFLOW_CLIP.test(style.overflowY);
     if (!clipsX && !clipsY) continue;
-
     const rect = ancestor.getBoundingClientRect();
-    const clip: Bounds = {
+    const bounds: Bounds = {
       left: clipsX ? rect.left + ancestor.clientLeft : Number.NEGATIVE_INFINITY,
       right: clipsX ? rect.left + ancestor.clientLeft + ancestor.clientWidth : Number.POSITIVE_INFINITY,
       top: clipsY ? rect.top + ancestor.clientTop : Number.NEGATIVE_INFINITY,
       bottom: clipsY ? rect.top + ancestor.clientTop + ancestor.clientHeight : Number.POSITIVE_INFINITY,
     };
-    const scrollsX = clipsX && ancestor.scrollWidth > ancestor.clientWidth + 1;
-    const scrollsY = clipsY && ancestor.scrollHeight > ancestor.clientHeight + 1;
-    clippingAncestors.push({ bounds: clip, scrollable: scrollsX || scrollsY });
+    const scrollsX = OVERFLOW_SCROLL.test(style.overflowX)
+      && ancestor.scrollWidth > ancestor.clientWidth + 1;
+    const scrollsY = OVERFLOW_SCROLL.test(style.overflowY)
+      && ancestor.scrollHeight > ancestor.clientHeight + 1;
+    ancestors.push({
+      bounds,
+      element: ancestor,
+      scrollable: scrollsX || scrollsY,
+      scrollsX,
+      scrollsY,
+      direction: style.direction,
+      reverseY: style.flexDirection === "column-reverse",
+    });
   }
-
-  return resolveTargetClipping(viewport, clippingAncestors);
+  return { ...resolveTargetClipping(viewport, ancestors), ancestors };
 }
 
 function canReceivePointer(element: Element, bounds: Bounds) {
@@ -121,7 +148,7 @@ function getGeometry(element: Element, viewport: Bounds): TargetGeometry | null 
   };
 }
 
-function sameGeometry(previous: TargetGeometry | null, next: TargetGeometry | null) {
+export function sameGeometry(previous: TargetGeometry | null, next: TargetGeometry | null) {
   if (previous === next) return true;
   if (!previous || !next) return false;
   return (
@@ -154,7 +181,7 @@ function isAvailableTarget(element: Element) {
 export function useOnboardingTarget(selector: string, stepId: string) {
   const targetRef = useRef<Element | null>(null);
   const [state, setState] = useState<TargetState>({
-    stepId, geometry: null, tracking: false, ready: false,
+    stepId, geometry: null, viewport: null, tracking: false, ready: false,
   });
 
   useLayoutEffect(() => {
@@ -162,13 +189,15 @@ export function useOnboardingTarget(selector: string, stepId: string) {
     let retryTimer: number | null = null;
     let revealTimer: number | null = null;
     let geometry: TargetGeometry | null = null;
+    let viewportBounds: Bounds | null = null;
     let tracking = false;
     let ready = false;
     let stableFrames = 0;
     let settleFrames = 0;
     let initialized = false;
     let ancestors: Element[] = [];
-    let pendingReveal = false;
+    let pendingReveal: RevealAttempt | null = null;
+    let blockedReveal: RevealAttempt | null = null;
     let retryUntil = performance.now() + TARGET_WAIT_WINDOW_MS;
     targetRef.current = null;
 
@@ -190,7 +219,29 @@ export function useOnboardingTarget(selector: string, stepId: string) {
 
     function finishReveal() {
       if (!pendingReveal) return;
-      pendingReveal = false;
+      const attempt = pendingReveal;
+      pendingReveal = null;
+      const currentViewport = getViewportBounds(
+        window.visualViewport,
+        window.innerWidth,
+        window.innerHeight,
+      );
+      const clipping = getTargetClipping(attempt.target, currentViewport);
+      const port = clipping.scrollports.find(({ ancestorIndex }) =>
+        clipping.ancestors[ancestorIndex].element === attempt.scroller
+      );
+      const targetBounds = getElementBounds(attempt.target);
+      blockedReveal = port
+        && sameBounds(attempt.targetBounds, targetBounds)
+        && sameBounds(attempt.clipBounds, port.bounds)
+        ? {
+          ...attempt,
+          targetBounds,
+          clipBounds: port.bounds,
+          left: attempt.scroller.scrollLeft,
+          top: attempt.scroller.scrollTop,
+        }
+        : null;
       clearRevealTimer();
       scheduleMeasure();
     }
@@ -219,28 +270,60 @@ export function useOnboardingTarget(selector: string, stepId: string) {
       }, Math.min(TARGET_RETRY_INTERVAL_MS, remaining));
     }
 
-    function requestReveal(target: Element, viewport: Bounds, scrollports: readonly Bounds[]) {
+    function requestReveal(target: Element, clipping: ReturnType<typeof getTargetClipping>) {
       if (pendingReveal) return false;
-      const plan = getRevealPlan(getElementBounds(target), [viewport, ...scrollports]);
-      if (!plan.needed || typeof target.scrollIntoView !== "function") return false;
-
-      pendingReveal = true;
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      try {
-        target.scrollIntoView({
-          block: plan.block,
-          inline: plan.inline,
-          behavior: reducedMotion ? "instant" : "smooth",
-        });
-      } catch {
-        pendingReveal = false;
-        return false;
+      const targetBounds = getElementBounds(target);
+      for (const port of clipping.scrollports) {
+        const ancestor = clipping.ancestors[port.ancestorIndex];
+        const scroller = ancestor.element;
+        const maxX = scroller.scrollWidth - scroller.clientWidth;
+        const maxY = scroller.scrollHeight - scroller.clientHeight;
+        const horizontal = ancestor.scrollsX
+          ? {
+            position: scroller.scrollLeft,
+            min: ancestor.direction === "rtl" ? -maxX : 0,
+            max: ancestor.direction === "rtl" ? 0 : maxX,
+          }
+          : null;
+        const vertical = ancestor.scrollsY
+          ? {
+            position: scroller.scrollTop,
+            min: ancestor.reverseY ? -maxY : 0,
+            max: ancestor.reverseY ? 0 : maxY,
+          }
+          : null;
+        const delta = getRevealDelta(targetBounds, port.bounds, horizontal, vertical);
+        if (!delta.left && !delta.top) continue;
+        if (
+          blockedReveal?.target === target
+          && blockedReveal.scroller === scroller
+          && sameBounds(blockedReveal.targetBounds, targetBounds)
+          && sameBounds(blockedReveal.clipBounds, port.bounds)
+          && Math.abs(blockedReveal.left - scroller.scrollLeft) < 0.5
+          && Math.abs(blockedReveal.top - scroller.scrollTop) < 0.5
+        ) continue;
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        pendingReveal = {
+          target, scroller, targetBounds, clipBounds: port.bounds,
+          left: scroller.scrollLeft, top: scroller.scrollTop,
+        };
+        try {
+          scroller.scrollBy({
+            left: delta.left,
+            top: delta.top,
+            behavior: reducedMotion ? "instant" : "smooth",
+          });
+        } catch {
+          pendingReveal = null;
+          continue;
+        }
+        scheduleRevealFinish(reducedMotion ? 0 : REVEAL_FALLBACK_MS);
+        return true;
       }
-      scheduleRevealFinish(reducedMotion ? 0 : REVEAL_FALLBACK_MS);
-      return true;
+      return false;
     }
 
-    function handleScroll() {
+    function handleViewportChange() {
       if (pendingReveal) scheduleRevealFinish(REVEAL_IDLE_MS);
       resetTargetWait();
       scheduleMeasure();
@@ -281,6 +364,10 @@ export function useOnboardingTarget(selector: string, stepId: string) {
 
       const targetChanged = target !== targetRef.current;
       targetRef.current = target;
+      if (targetChanged) {
+        stableFrames = 0;
+        blockedReveal = null;
+      }
       const nextAncestors = getAncestors(target);
       if (
         nextAncestors.length !== ancestors.length
@@ -298,20 +385,22 @@ export function useOnboardingTarget(selector: string, stepId: string) {
         )
       );
       if (target && clipping && !animating) {
-        requestReveal(target, viewport, clipping.scrollports);
+        requestReveal(target, clipping);
       }
       const geometryChanged = !sameGeometry(geometry, nextGeometry);
-      const nextTracking = pendingReveal || animating || (!targetChanged && geometryChanged);
+      const viewportChanged = !sameBounds(viewportBounds, viewport);
+      const nextTracking = Boolean(pendingReveal) || animating || (!targetChanged && geometryChanged);
       stableFrames = targetChanged || geometryChanged || animating || pendingReveal
         ? 0
         : stableFrames + 1;
       const nextReady = Boolean(nextGeometry && stableFrames >= 2 && !animating && !pendingReveal);
-      if (!initialized || geometryChanged || tracking !== nextTracking || ready !== nextReady) {
+      if (!initialized || geometryChanged || viewportChanged || tracking !== nextTracking || ready !== nextReady) {
         initialized = true;
-        geometry = nextGeometry;
+        geometry = geometryChanged ? nextGeometry : (geometry ?? nextGeometry);
+        viewportBounds = viewport;
         tracking = nextTracking;
         ready = nextReady;
-        setState({ stepId, geometry, tracking, ready });
+        setState({ stepId, geometry, viewport: viewportBounds, tracking, ready });
       }
       if (!target || !nextGeometry) {
         scheduleRetry();
@@ -332,10 +421,10 @@ export function useOnboardingTarget(selector: string, stepId: string) {
       ? null
       : new MutationObserver((mutations) => {
         if (mutations.some((mutation) => {
-          if (mutation.type === "childList") return true;
           const element = mutation.target;
           if (!(element instanceof Element)) return false;
           if (element.closest(".sc-onboarding")) return false;
+          if (mutation.type === "childList") return true;
           const target = targetRef.current;
           return !target?.isConnected || element.contains(target) || target.contains(element);
         })) {
@@ -364,13 +453,13 @@ export function useOnboardingTarget(selector: string, stepId: string) {
     };
 
     for (const eventName of MOTION_EVENTS) document.addEventListener(eventName, handleMotion, true);
-    window.addEventListener("resize", handleScroll);
-    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("scroll", handleViewportChange, true);
     window.addEventListener("scrollend", handleScrollEnd);
-    window.addEventListener("orientationchange", handleScroll);
+    window.addEventListener("orientationchange", handleViewportChange);
     document.addEventListener("scrollend", handleScrollEnd, true);
-    window.visualViewport?.addEventListener("resize", handleScroll);
-    window.visualViewport?.addEventListener("scroll", handleScroll);
+    window.visualViewport?.addEventListener("resize", handleViewportChange);
+    window.visualViewport?.addEventListener("scroll", handleViewportChange);
     measure();
 
     return () => {
@@ -380,13 +469,13 @@ export function useOnboardingTarget(selector: string, stepId: string) {
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
       for (const eventName of MOTION_EVENTS) document.removeEventListener(eventName, handleMotion, true);
-      window.removeEventListener("resize", handleScroll);
-      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("scroll", handleViewportChange, true);
       window.removeEventListener("scrollend", handleScrollEnd);
-      window.removeEventListener("orientationchange", handleScroll);
+      window.removeEventListener("orientationchange", handleViewportChange);
       document.removeEventListener("scrollend", handleScrollEnd, true);
-      window.visualViewport?.removeEventListener("resize", handleScroll);
-      window.visualViewport?.removeEventListener("scroll", handleScroll);
+      window.visualViewport?.removeEventListener("resize", handleViewportChange);
+      window.visualViewport?.removeEventListener("scroll", handleViewportChange);
       targetRef.current = null;
     };
   }, [selector, stepId]);
@@ -395,6 +484,7 @@ export function useOnboardingTarget(selector: string, stepId: string) {
   return {
     targetRef,
     targetGeometry: current ? state.geometry : null,
+    viewportBounds: current ? state.viewport : null,
     tracking: current && state.tracking,
     ready: current && state.ready,
   };
