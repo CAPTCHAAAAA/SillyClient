@@ -150,10 +150,13 @@ const OOM_ERROR_RE =
 const WINDOWS_EPERM_RE = /\bEPERM\b/i;
 const CORRUPT_ARCHIVE_RE =
   /ZipException|unexpected EOF|invalid zip|corrupt(?:ed)?\s+(?:archive|zip|package|apk|file)|end of central directory|not a zip archive|安装包损坏|压缩包损坏/i;
+const MISSING_INSTANCE_DIR_RE = /实例目录不存在或尚未完成安装/;
+const EXTENSION_MIN_VERSION_RE = /Extension requires SillyTavern\s+([^\s]+)\s+or newer/i;
+const IPC_WRAPPER_PREFIX_RE = /^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i;
 
 /**
  * 保留原始报错信息，不做隐藏原生错误码/域细节的覆盖；
- * 仅对明确高发根因（OOM / Windows EPERM / 安装包损坏）前置中文排查建议并完整保留原文。
+ * 仅对明确高发根因（OOM / Windows EPERM / 安装包损坏 / 未完成安装导入 / 扩展版本要求）前置中文排查建议并完整保留原文。
  */
 export function humanizeNativeError(error: unknown): string {
   const raw = extractErrorMessage(error) || "Unknown error";
@@ -165,6 +168,14 @@ export function humanizeNativeError(error: unknown): string {
   }
   if (CORRUPT_ARCHIVE_RE.test(raw) && !raw.startsWith("安装包或源码压缩包已损坏")) {
     return `安装包或源码压缩包已损坏，请清理下载缓存并重新下载后重试（${raw}）`;
+  }
+  if (MISSING_INSTANCE_DIR_RE.test(raw)) {
+    const cleaned = raw.replace(IPC_WRAPPER_PREFIX_RE, "").trim();
+    return `该实例目录尚未完成安装或已被移动，请先启动一次实例或重新创建后再导入备份（${cleaned}）`;
+  }
+  const minVerMatch = raw.match(EXTENSION_MIN_VERSION_RE);
+  if (minVerMatch?.[1]) {
+    return `所选预装扩展需要 SillyTavern ${minVerMatch[1]} 及以上版本，请升级酒馆版本或取消勾选该扩展后重试（${raw}）`;
   }
   return raw;
 }

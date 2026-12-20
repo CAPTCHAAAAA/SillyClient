@@ -85,6 +85,20 @@ test("humanizeNativeError preserves raw technical domains, stages, and NS/POSIX 
     "RAW_IPC_REJECTED"
   );
   assert.equal(nativeErrors.humanizeNativeError(""), "Unknown error");
+
+  // #42 missing/incomplete instance directory on backup import
+  const importErr = nativeErrors.humanizeNativeError(
+    new Error("Error invoking remote method 'tarven-env': Error: 实例目录不存在或尚未完成安装")
+  );
+  assert.match(importErr, /尚未完成安装或已被移动/);
+  assert.ok(!importErr.includes("Error invoking remote method"));
+
+  // #41 extension minimum SillyTavern version
+  const extErr = nativeErrors.humanizeNativeError(
+    new Error("Extension requires SillyTavern 1.13.0 or newer")
+  );
+  assert.match(extErr, /1\.13\.0/);
+  assert.match(extErr, /预装扩展需要/);
 });
 
 test("isUserCancellationError and shouldShowDirectoryPickerError separate cancel from abnormal close", () => {

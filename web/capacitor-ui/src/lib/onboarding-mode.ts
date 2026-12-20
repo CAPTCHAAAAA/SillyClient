@@ -1,5 +1,5 @@
 export const ONBOARDING_CHANNEL = "sillyclient-onboarding";
-export const ONBOARDING_STARTUP_TIMEOUT_MS = 12000;
+export const ONBOARDING_STARTUP_TIMEOUT_MS = 20000;
 
 export const isOnboardingSandbox = typeof window !== "undefined"
   && window.parent !== window

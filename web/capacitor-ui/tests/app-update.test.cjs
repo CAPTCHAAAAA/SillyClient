@@ -44,7 +44,7 @@ function loadTsModule(relativePath, cache = new Map()) {
   return compiledModule.exports;
 }
 
-const { extractReleaseSummary, appUpdateInfo } = loadTsModule("src/lib/app-update.ts");
+const { extractReleaseSummary, appUpdateInfo, fetchAppUpdate } = loadTsModule("src/lib/app-update.ts");
 
 test("extractReleaseSummary reads blockquote overview and strips markdown formatting", () => {
   const body = `# SillyClient v1.14.4
@@ -99,4 +99,34 @@ test("appUpdateInfo attaches releaseSummary cleanly when release body exists", (
   assert.equal(info.updateAvailable, true);
   assert.equal(info.latestVersion, "1.14.4");
   assert.equal(info.releaseSummary, "修复说明 测试。");
+});
+
+test("fetchAppUpdate falls back across proxy mirrors on HTTP 403 and formats friendly rate-limit error (#40)", async () => {
+  const seen = [];
+  const sampleRelease = {
+    tag_name: "v1.15.8",
+    body: "> test release",
+    assets: [
+      {
+        name: "SillyClient-Android-v1.15.8.apk",
+        browser_download_url: "https://github.com/CAPTCHAAAAA/SillyClient/releases/download/v1.15.8/SillyClient-Android-v1.15.8.apk",
+        size: 1024,
+        state: "uploaded",
+      },
+    ],
+  };
+  const info = await fetchAppUpdate("1.15.7", "android", async (url) => {
+    seen.push(url);
+    if (url.includes("gh-proxy.org")) {
+      return { ok: true, status: 200, json: async () => sampleRelease };
+    }
+    return { ok: false, status: 403, json: async () => ({}) };
+  });
+  assert.equal(info.latestVersion, "1.15.8");
+  assert.ok(seen.some((u) => u.startsWith("https://gh-proxy.org/")));
+
+  await assert.rejects(
+    () => fetchAppUpdate("1.15.7", "android", async () => ({ ok: false, status: 403, json: async () => ({}) })),
+    /GitHub 更新检查暂时受限（HTTP 403）/
+  );
 });

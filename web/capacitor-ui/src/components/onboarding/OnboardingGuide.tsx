@@ -93,6 +93,19 @@ export default function OnboardingGuide({
     notifyOnboardingStarted();
   }, [inputReady]);
 
+  // iOS WKWebView may throttle rAF/animation settle while the sandbox iframe is
+  // mounted at opacity: 0; notify started once after a short fallback delay so
+  // the host never stalls indefinitely at "waiting-started" (#39).
+  useEffect(() => {
+    if (startedRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (startedRef.current) return;
+      startedRef.current = true;
+      notifyOnboardingStarted();
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useLayoutEffect(() => {
     if (!presentation || !ready || tracking || transitioning) {
       setSettledStepId((current) => current === step.id ? null : current);

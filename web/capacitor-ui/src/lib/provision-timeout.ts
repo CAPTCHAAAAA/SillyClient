@@ -1,6 +1,6 @@
 import type { ProvisionAndStartResult } from "../capacitor-plugin";
 
-export const PROVISION_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+export const PROVISION_IDLE_TIMEOUT_MS = 6 * 60 * 1000;
 export const PROVISION_MAX_TOTAL_MS = 25 * 60 * 1000;
 
 export type ProvisionTimeoutStatus = "active" | "idle-timeout" | "total-timeout";
@@ -50,7 +50,7 @@ export function formatProvisionTimeoutError(
   if (reason === "total-timeout") {
     return "超时：下载/安装总耗时过长，请检查网络后重试";
   }
-  return "超时：下载/安装长时间无进展，请检查网络或实例日志后重试";
+  return "超时：下载/安装长时间无进展；若正在解压或首次编译前端资源，可在实例列表中直接重试启动（已下载文件已保留）";
 }
 
 export type ProvisionFailureResolution =

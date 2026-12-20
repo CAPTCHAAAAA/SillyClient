@@ -168,20 +168,32 @@ export function appUpdateInfo(currentVersion: string, raw: Release, platform: Up
     ...(releaseSummary ? { releaseSummary } : {}),
   };
 }
+const UPDATE_MIRROR_PREFIXES = [
+  "",
+  "https://gh-proxy.com/",
+  "https://gh-proxy.org/",
+  "https://v6.gh-proxy.org/",
+];
+function formatUpdateHttpError(status: number): string {
+  if (status === 403 || status === 429) {
+    return `GitHub 更新检查暂时受限（HTTP ${status}），请稍后重试或前往发布页手动查看`;
+  }
+  return `HTTP ${status}`;
+}
 async function timedRequest(url: string, request: typeof fetch) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await request(url, { signal: controller.signal, headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw new Error(formatUpdateHttpError(response.status));
     return await response.json();
   } finally { clearTimeout(timer); }
 }
 export async function fetchAppUpdate(currentVersion: string, platform: UpdatePlatform, request: typeof fetch = fetch): Promise<AppUpdateInfo> {
   const api = `https://api.github.com/repos/${REPOSITORY}/releases`;
   let failure: unknown;
-  for (const url of [`${api}/latest`, `https://gh-proxy.com/${api}/latest`]) {
-    try { return appUpdateInfo(currentVersion, await timedRequest(url, request), platform); }
+  for (const prefix of UPDATE_MIRROR_PREFIXES) {
+    try { return appUpdateInfo(currentVersion, await timedRequest(`${prefix}${api}/latest`, request), platform); }
     catch (error) { failure = error; }
   }
   try {
@@ -189,9 +201,14 @@ export async function fetchAppUpdate(currentVersion: string, platform: UpdatePla
     const candidate = Array.isArray(tags?.versions)
       ? tags.versions.find((tag: unknown) => typeof tag === "string" && version(tag) && !RETIRED.has(tag.replace(/^v/i, ""))) : undefined;
     if (!candidate) throw new Error("No verified application release");
-    // A Git tag alone cannot prove that a platform installer was published.
-    const release = await timedRequest(`${api}/tags/${encodeURIComponent(`v${candidate.replace(/^v/i, "")}`)}`, request);
-    return appUpdateInfo(currentVersion, release, platform);
+    const tagPath = `${api}/tags/${encodeURIComponent(`v${candidate.replace(/^v/i, "")}`)}`;
+    for (const prefix of UPDATE_MIRROR_PREFIXES) {
+      try {
+        // A Git tag alone cannot prove that a platform installer was published.
+        const release = await timedRequest(`${prefix}${tagPath}`, request);
+        return appUpdateInfo(currentVersion, release, platform);
+      } catch (error) { failure = error; }
+    }
   } catch (error) { failure = error; }
   throw new Error(failure instanceof Error ? failure.message : String(failure));
 }
