@@ -1,6 +1,6 @@
 export type GuidePlatform = "web" | "windows" | "android" | "ios";
 
-export type GuideInteraction = "click" | "drag";
+export type GuideInteraction = "click" | "press" | "drag";
 
 export interface GuideStep {
   id: string;
@@ -62,6 +62,7 @@ export const guideSteps: readonly GuideStep[] = [
     title: "展开实例卡片",
     summary: "点卡片查看详情与启动入口。",
     target: '[data-instance-id="onboarding-stopped"]',
+    interaction: "press",
   },
   {
     id: "card-menu",

@@ -167,7 +167,7 @@ function saveInstances(list: TavernInstance[]) {
 
 const SC_BORDEAUX_PRESET: CompanionPresetSelection = {
   bundleId: "sc-bordeaux",
-  revision: 3,
+  revision: 5,
 };
 
 class ClientValidationError extends Error {

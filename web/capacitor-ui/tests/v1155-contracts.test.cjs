@@ -165,7 +165,7 @@ test("onboarding-mode postMessage helpers handle capacitor/custom schemes and pr
 
 test("UI and route contracts remain intact across modals, onboarding, and port preservation", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  assert.equal(pkg.version, "1.15.8");
+  assert.equal(pkg.version, "1.16.0");
 
   const onboardingSession = fs.readFileSync(
     path.join(ROOT, "src/components/onboarding/OnboardingSession.tsx"),

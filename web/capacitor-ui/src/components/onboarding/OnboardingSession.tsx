@@ -44,11 +44,25 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
   const isLight = seed.bgMode === "custom" && seed.themeStyle === "light";
 
   useLayoutEffect(() => {
+    // Warm up the guide chunk into browser memory/disk cache immediately
+    void import("./OnboardingGuide");
+
     const app = document.getElementById("root");
     const previousInert = app?.inert ?? false;
     const previousOverflow = document.documentElement.style.overflow;
+    const previousVisibility = app?.style.visibility ?? "";
     const previousFocus = document.activeElement;
-    if (app) app.inert = true;
+    let hideTimer: number | undefined;
+    if (app) {
+      app.inert = true;
+      if (status === "ready") {
+        hideTimer = window.setTimeout(() => {
+          app.style.visibility = "hidden";
+        }, 250);
+      } else {
+        app.style.visibility = "";
+      }
+    }
     document.documentElement.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -58,14 +72,18 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => {
+      if (hideTimer !== undefined) window.clearTimeout(hideTimer);
       window.removeEventListener("keydown", handleKeyDown);
-      if (app) app.inert = previousInert;
+      if (app) {
+        app.inert = previousInert;
+        app.style.visibility = previousVisibility;
+      }
       document.documentElement.style.overflow = previousOverflow;
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
         previousFocus.focus({ preventScroll: true });
       }
     };
-  }, [onCancel]);
+  }, [onCancel, status]);
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
@@ -181,15 +199,23 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
           position: "fixed", inset: 0, width: "100%", height: "100%", border: 0, zIndex: 1000,
           opacity: status === "ready" ? 1 : 0,
           pointerEvents: status === "ready" ? "auto" : "none",
+          backgroundColor: isLight ? "#f0ece8" : "#0d0b12",
+          transition: "opacity 200ms ease",
         }}
       />}
-      {status !== "ready" && <div
+      <div
         ref={fallbackRef}
         data-onboarding-startup={status}
         className="fixed inset-0 flex items-center justify-center p-6"
-        style={{ zIndex: 1001 }}
+        style={{
+          zIndex: 1001,
+          opacity: status === "ready" ? 0 : 1,
+          pointerEvents: status === "ready" ? "none" : "auto",
+          transition: "opacity 220ms ease",
+        }}
         role="dialog"
-        aria-modal="true"
+        aria-modal={status !== "ready"}
+        aria-hidden={status === "ready"}
         aria-label="打开使用引导"
       >
         <LayerBackdrop zIndex={1001} />
@@ -229,7 +255,7 @@ export default function OnboardingSession({ onComplete, onCancel, ...seed }: Onb
             )}
           </div>
         </div>
-      </div>}
+      </div>
     </>,
     document.body,
   );

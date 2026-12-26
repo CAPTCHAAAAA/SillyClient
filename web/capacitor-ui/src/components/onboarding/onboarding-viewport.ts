@@ -12,28 +12,25 @@ export interface ViewportMetrics {
   height?: number | null;
 }
 
-export interface RevealPlan {
-  needed: boolean;
-  block: ScrollLogicalPosition;
-  inline: ScrollLogicalPosition;
-}
-
 export interface ClipAncestor {
   bounds: Bounds;
   scrollable: boolean;
 }
 
-export interface TargetClipping {
-  visibleClip: Bounds | null;
-  scrollports: Bounds[];
+export interface Scrollport {
+  bounds: Bounds;
+  ancestorIndex: number;
 }
 
-function intersectAll(bounds: readonly Bounds[]) {
-  let result: Bounds | null = bounds[0] ?? null;
-  for (let index = 1; result && index < bounds.length; index++) {
-    result = intersectBounds(result, bounds[index]);
-  }
-  return result;
+export interface TargetClipping {
+  visibleClip: Bounds | null;
+  scrollports: Scrollport[];
+}
+
+export interface ScrollAxisRange {
+  position: number;
+  min: number;
+  max: number;
 }
 
 export function getViewportBounds(
@@ -53,12 +50,29 @@ export function getViewportBounds(
   return { left, top, right: left + width, bottom: top + height };
 }
 
+export function sameBounds(first: Bounds | null, second: Bounds | null) {
+  if (first === second) return true;
+  if (!first || !second) return false;
+  return Math.abs(first.left - second.left) < 0.5
+    && Math.abs(first.top - second.top) < 0.5
+    && Math.abs(first.right - second.right) < 0.5
+    && Math.abs(first.bottom - second.bottom) < 0.5;
+}
+
 export function intersectBounds(first: Bounds, second: Bounds): Bounds | null {
   const left = Math.max(first.left, second.left);
   const top = Math.max(first.top, second.top);
   const right = Math.min(first.right, second.right);
   const bottom = Math.min(first.bottom, second.bottom);
   return right > left && bottom > top ? { left, top, right, bottom } : null;
+}
+
+function intersectAll(bounds: readonly Bounds[]) {
+  let result: Bounds | null = bounds[0] ?? null;
+  for (let index = 1; result && index < bounds.length; index++) {
+    result = intersectBounds(result, bounds[index]);
+  }
+  return result;
 }
 
 export function resolveTargetClipping(
@@ -72,53 +86,46 @@ export function resolveTargetClipping(
       viewport,
       ...ancestors.slice(index).map(({ bounds }) => bounds),
     ]);
-    return visibleScrollport ? [visibleScrollport] : [];
+    return visibleScrollport ? [{ bounds: visibleScrollport, ancestorIndex: index }] : [];
   });
-
   return { visibleClip, scrollports };
 }
 
-function axisNeedsReveal(
+function axisRevealDelta(
   targetStart: number,
   targetEnd: number,
   clipStart: number,
   clipEnd: number,
   margin: number,
+  range: ScrollAxisRange | null,
 ) {
+  if (!range) return 0;
   const start = clipStart + margin;
   const end = clipEnd - margin;
   const targetSize = targetEnd - targetStart;
-  if (end <= start) return { needed: false, oversized: false };
+  if (end <= start) return 0;
+  let desired = 0;
   if (targetSize > end - start) {
-    return { needed: Math.abs(targetStart - start) > 1, oversized: true };
+    desired = targetStart - start;
+  } else if (targetStart < start - 1) {
+    desired = targetStart - start;
+  } else if (targetEnd > end + 1) {
+    desired = targetEnd - end;
   }
-  return {
-    needed: targetStart < start - 1 || targetEnd > end + 1,
-    oversized: false,
-  };
+  const available = Math.max(range.min - range.position, Math.min(desired, range.max - range.position));
+  return Math.abs(available) > 1 ? available : 0;
 }
 
-export function getRevealPlan(
+export function getRevealDelta(
   target: Bounds,
-  clips: readonly Bounds[],
+  clip: Bounds,
+  horizontal: ScrollAxisRange | null,
+  vertical: ScrollAxisRange | null,
   margin = 8,
-): RevealPlan {
-  let needed = false;
-  let oversizedBlock = false;
-  let oversizedInline = false;
-
-  for (const clip of clips) {
-    const vertical = axisNeedsReveal(target.top, target.bottom, clip.top, clip.bottom, margin);
-    const horizontal = axisNeedsReveal(target.left, target.right, clip.left, clip.right, margin);
-    needed ||= vertical.needed || horizontal.needed;
-    oversizedBlock ||= vertical.oversized;
-    oversizedInline ||= horizontal.oversized;
-  }
-
+ ) {
   return {
-    needed,
-    block: oversizedBlock ? "start" : "nearest",
-    inline: oversizedInline ? "start" : "nearest",
+    left: axisRevealDelta(target.left, target.right, clip.left, clip.right, margin, horizontal),
+    top: axisRevealDelta(target.top, target.bottom, clip.top, clip.bottom, margin, vertical),
   };
 }
 
@@ -131,13 +138,19 @@ export function getCalloutPosition(
   margin = 16,
 ) {
   const viewportWidth = Math.max(0, viewport.right - viewport.left);
-  const width = Math.min(preferredWidth, Math.max(0, viewportWidth - margin * 2));
-  const minLeft = viewport.left + margin;
-  const maxLeft = Math.max(minLeft, viewport.right - margin - width);
+  const viewportHeight = Math.max(0, viewport.bottom - viewport.top);
+  const horizontalMargin = Math.min(margin, viewportWidth / 2);
+  const verticalMargin = Math.min(margin, viewportHeight / 2);
+  const width = Math.min(preferredWidth, Math.max(0, viewportWidth - horizontalMargin * 2));
+  const minLeft = viewport.left + horizontalMargin;
+  const maxLeft = Math.max(minLeft, viewport.right - horizontalMargin - width);
   const left = Math.max(minLeft, Math.min(target.left, maxLeft));
   const belowTop = target.bottom + gap;
-  const top = belowTop + height <= viewport.bottom - margin
+  const preferredTop = belowTop + height <= viewport.bottom - verticalMargin
     ? belowTop
-    : Math.max(viewport.top + margin, target.top - height - gap);
+    : target.top - height - gap;
+  const minTop = viewport.top + verticalMargin;
+  const maxTop = Math.max(minTop, viewport.bottom - verticalMargin - height);
+  const top = Math.max(minTop, Math.min(preferredTop, maxTop));
   return { left, top, width };
 }
