@@ -2,6 +2,15 @@
 
 这里只保留已经发布版本的用户可见变化。完整说明以各版本 Release 正文为准。写法与 v1.13.0 相同：先写各端一句摘要，再按端列变更。
 
+## 1.16.0 - 2026-12-27
+
+> 全平台酒馆渲染性能深度提速、内置 `SC Bordeaux` 主题预设升级至 `v3.17`（`revision 5`）与顶部变色龙等待泛白/启动取色同步更新至 `1.16.0`（Android versionCode `85`，Windows `1.16.0`，iOS Build `60`）。
+
+- **通用前端** 同步 `SC Bordeaux` 主题预设修订号 `revision 5`，对齐三端引导视口模块。
+- **Android（versionCode `85`）** 落地 `sc-render-engine.js v0.2.6`（WAAPI 合成层抽屉动画、`O(1)` 抽屉模糊抑制、`content-visibility: auto`、弹窗动画冻结豁免与 `scrollend`）及 `TavernStaticGateway` 16 MB 内存 LRU 缓存；内置 `SC Bordeaux v3.17` 原地升级；`TopScrimBar` 接入真实慢等待 `100%` 同步呼吸泛白与 `10s` 启动取色预热。
+- **Windows** 酒馆窗口注入对齐的聊天/抽屉 `content-visibility: auto`、`O(1)` 模糊抑制与 WAAPI 抽屉动画；内置 `SC Bordeaux v3.17` 支持 `revision 3 → 5` 启动期无损原地升级（保护自定义主题与壁纸）；标题栏取色新增 `10s` `500ms` 启动快速预热。
+- **iOS（Build `60`）** `TopScrimBarView` 与 `ChameleonEngine` 完整对齐同步慢等待 `100%` 呼吸泛白、`10s` 启动取色预热与 `#preloader`/首次交互前抑制；`TavernViewController` 通过 `WKUserScript` 注入抽屉/聊天性能优化与忙碌观测；`IOSPreinstaller` 支持 `SC Bordeaux v3.17` 无损原地升级。
+
 ## 1.15.8 - 2026-12-20
 
 > 全平台稳定性、Git 桥接兼容性与异常诊断全面加固更新至 `1.15.8`（Android versionCode `84`，Windows `1.15.8`，iOS Build `59`）：修复 `git-bridge-preload.cjs` 的 `Module.registerHooks` 与 Node 22.16+ 异步 loader 混用崩溃，集中修复 `#31`–`#48` 共 18 项反馈问题。
